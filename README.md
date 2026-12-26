@@ -8,7 +8,12 @@
 
 할 일과 기록은 쓰는 기기의 브라우저에만 저장되고 이 저장소에는 올라오지 않습니다.
 
+## AI 계획
+
+클로드 앱에 요청을 붙여 넣고 답을 가져오거나, 본인의 클로드 API 키를 넣어 앱 안에서 바로 쓸 수 있습니다. 키는 쓰는 기기에만 저장되고 `api.anthropic.com`으로만 전송됩니다. 이 저장소에는 키가 없으며, 코드에 키를 적어 올리면 안 됩니다.
+
 ## 출처
 
 - 피아노 녹음: Salamander Grand Piano V3, Alexander Holm, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)
 - 음 알아듣기: [Basic Pitch](https://github.com/spotify/basic-pitch-ts), Spotify AB, Apache License 2.0
+- 클로드 연결: [@anthropic-ai/sdk](https://github.com/anthropics/anthropic-sdk-typescript) 1.25.0, Apache License 2.0 (`vendor/`)

@@ -14,7 +14,7 @@ const ls = {
 
 /* ---------- 설정과 날짜 ---------- */
 const BASE = {
-  goal: 180, dayStart: 0, focus: 25, brk: 5, long: 15, exam: 80, sound: true, fs: true, sky: 'dusk', amb: '', vol: 45, pno: '', pvol: 60, song: '', am: [], hide: true,
+  goal: 180, dayStart: 0, focus: 25, brk: 5, long: 15, exam: 80, sound: true, fs: true, sky: 'dusk', amb: '', vol: 45, pno: '', pvol: 60, model: 'claude-opus-5-6', song: '', am: [], hide: true,
   availWd: 180, availWe: 300, off: [], pace: 'mid', how: 'hint',
   subj: [['kor','국어',5],['mat','수학',1],['eng','영어',2],['his','한국사',4],['soc','사회',7],['sci','과학',6],['etc','기타',3]].map(([id, n, c]) => ({id, n, c}))
 };
@@ -630,7 +630,7 @@ function renderToday() {
   $('daysum').textContent = day.length ? (left.length ? `${day.length}개 중 ${left.length}개 남음${min >= 1 ? ' · ' + hm(min) : ''}` : '모두 끝냈어요') : '정해 둔 일이 없어요';
   const late = sel === td ? ts.filter(t => !t.done && t.d && t.d < td).sort((a, b) => a.d < b.d ? -1 : 1) : [], none = ts.filter(t => !t.d && !t.done).sort(order);
   const wait = !loaded.tasks && !day.length;
-  fill($('list'), (late.length ? `<div class="sub"><h3>밀린 일 ${late.length}개</h3><span class="row end"><button class="btn sm" data-a="late">모두 오늘로</button>${SOLO ? '' : '<button class="btn sm" data-a="relate">AI로 다시 짜기</button>'}</span></div>${late.map(taskRow).join('')}${day.length ? '<div class="sub"><h3>오늘</h3></div>' : ''}` : '')
+  fill($('list'), (late.length ? `<div class="sub"><h3>밀린 일 ${late.length}개</h3><span class="row end"><button class="btn sm" data-a="late">모두 오늘로</button><button class="btn sm" data-a="relate">AI로 다시 짜기</button></span></div>${late.map(taskRow).join('')}${day.length ? '<div class="sub"><h3>오늘</h3></div>' : ''}` : '')
     + (day.length ? day.map(taskRow).join('') : wait ? '<p class="empty">저장된 할 일을 불러오는 중이에요</p>' : late.length ? '' : `<div class="empty"><p>${sel < td ? '이날은 할 일이 없었어요.' : '위에 한 줄로 적거나, 기한이 있는 일이면 클로드에게 나눠 달라고 하세요.'}</p>${sel < td ? '' : '<a class="btn" href="#plan">AI 계획 만들기</a>'}</div>`)
     + (none.length ? `<div class="sub"><h3>날짜를 안 정한 일</h3></div>${none.map(taskRow).join('')}` : ''));
   renderUse();
@@ -675,14 +675,24 @@ const WHY = {
   not_granted: '클로드 사용을 허용해야 쓸 수 있어요. 페이지를 새로 열면 다시 물어봅니다.', sampling_disabled: '이 계정에서는 클로드를 쓸 수 없어요.',
   rate_limited: '클로드 사용 한도에 닿았어요. 조금 뒤에 다시 시도해 주세요.', session_expired: '로그인이 풀렸어요. 다시 로그인해 주세요.',
   invalid_json: '답을 읽지 못했어요. 다시 시도해 주세요.', refused: '클로드가 답하기 어려운 내용이에요. 표현을 바꿔 보세요.',
-  image_rejected: '사진을 읽지 못했어요. JPG나 PNG로 다시 골라 주세요.', images_unavailable: '이 화면에서는 사진을 보낼 수 없어요.', prompt_too_large: '내용이 너무 길어요. 나눠서 보내 주세요.'
+  image_rejected: '사진을 읽지 못했어요. JPG나 PNG로 다시 골라 주세요.', images_unavailable: '이 화면에서는 사진을 보낼 수 없어요.', prompt_too_large: '내용이 너무 길어요. 나눠서 보내 주세요.', bad_key: 'API 키가 맞지 않아요. 설정에서 키를 다시 넣어 주세요.', no_model: '이 키로는 고른 모델을 쓸 수 없어요. 설정에서 다른 모델을 골라 주세요.', no_credit: '충전한 금액이 떨어졌어요. 클로드 콘솔에서 충전한 뒤 다시 시도해 주세요.', bad_request: '클로드가 요청을 받지 않았어요. 설정에서 다른 모델로 바꿔 보거나 콘솔의 충전 금액을 확인해 주세요.', offline: '인터넷에 연결되어 있지 않아요. 연결을 확인하고 다시 시도해 주세요.', empty_completion: '답이 비어 있어요. 다시 시도해 주세요.'
 };
 const why = e => WHY[e && e.code] || '클로드와 연결이 끊겼어요. 다시 시도해 주세요.';
-const NOAI = SOLO ? '클로드 기능은 claude.ai에서 연 플래너에서만 돼요. 거기서 만든 계획은 설정의 기록 내보내기와 가져오기로 옮길 수 있어요.' : '이 화면에서는 클로드를 쓸 수 없어요. claude.ai에 로그인해서 이 페이지를 열어 주세요.';
+const NOAI = '이 화면에서는 클로드를 쓸 수 없어요. claude.ai에 로그인해서 이 페이지를 열어 주세요.';
+/* 별도 주소의 앱: 본인 API 키가 있으면 직접 부른다. 키는 이 기기에만 두고 내보내기에도 넣지 않는다 */
+const apiKey = () => SOLO ? ls.get('key') || '' : '';
+const loadJs = (u, hash) => new Promise((y, n) => { if (document.querySelector(`script[data-u="${u}"]`)) return y(); const x = document.createElement('script'); x.src = u; x.dataset.u = u; if (hash) { x.integrity = hash; x.crossOrigin = 'anonymous'; } x.onload = () => y(); x.onerror = () => { x.remove(); n({code: 'offline'}); }; document.head.append(x); });
+const spent$ = () => { const x = ls.get('spent'), m = today().slice(0, 7); return x && x.m === m ? x : {m, usd: 0}; };
+async function getSample() {
+  if (!SOLO) return useSample;
+  const k = apiKey(), m = cfg().model; if (!k) { sample = null; lim = null; renderUp(); return null; }
+  if (sample && sample.id === k + m) return sample;
+  await loadJs('vendor/anthropic.js'); await loadJs('claude.js');
+  const x = SoloClaude.sampler(k, m, usd => { const a = spent$(); ls.set('spent', {m: a.m, usd: a.usd + usd}); }); x.id = k + m; sample = x; lim = await x.limits(); renderUp(); return x;
+}
 
 /* 사진 고르기 */
 function renderUp() {
-  if (SOLO) return;
   const im = lim && lim.images, btn = (w, cls, txt) => im ? `<label class="${cls} up">${ic('pic')}${txt}<input type="file" multiple accept="${esc(im.mediaTypes.join(','))}" data-up="${w}" aria-label="사진 추가"></label>` : '';
   const th = w => pics[w].length ? `<div class="files">${pics[w].map((f, i) => `<span><img src="${f.url}" alt="고른 사진 ${i + 1}"><button type="button" data-a="unpic" data-w="${w}" data-i="${i}" aria-label="사진 ${i + 1} 빼기">×</button></span>`).join('')}</div>` : '';
   fill($('pimgs'), `<div class="row wrapx">${btn('p', 'btn sm', '시험 범위표 사진 넣기')}${th('p')}</div>`); $('pimgs').hidden = !im;
@@ -741,40 +751,59 @@ function readPlan(text) {
   const tasks = []; for (const m of text.matchAll(/\{[^{}]*"title"(?:[^{}"]|"(?:[^"\\]|\\.)*")*\}/g)) try { tasks.push(JSON.parse(m[0])); } catch {}
   return {goal: get('goal'), advice: get('advice'), assumed: get('assumed'), tasks, whole: false};
 }
+const planErr = q => !isDay(q.due) ? '기한을 정해 주세요.' : !q.what && !q.redo && !pics.p.length ? '해야 할 것을 적어 주세요.'
+  : !spanDays(q.due, q.kind).length ? (q.kind === 'exam' && q.due === today() ? '시험이 오늘이에요. 종류를 과제로 바꾸면 오늘 할 일로 나눌 수 있어요.' : '기한이 이미 지났어요. 날짜를 확인해 주세요.')
+  : !spanDays(q.due, q.kind).some(d => !cfg().off.includes(wday(d))) ? '기한까지 모두 쉬는 요일이에요. 쉬는 요일을 줄여 주세요.' : '';
+const contTxt = out => out.length ? `\n\n[이미 쓴 할 일 ${out.length}개]\n${out.map(x => `${x.d} ${x.t}`).join('\n')}\n\n답이 길어 여기서 끊겼다. 위 할 일은 다시 쓰지 말고, ${out[out.length - 1].d}의 남은 할 일부터 마지막 날까지 이어서 쓴다. 출력 형식은 같고 goal, advice, assumed는 빈 문자열로 둔다. 더 쓸 것이 없으면 tasks를 빈 배열로 둔다.` : '';
+function takeTasks(tasks, out, q) {
+  const ok = spanDays(q.due, q.kind), had = new Set(out.map(x => x.d + x.t)), c = cfg();
+  for (const x of tasks) {
+    if (!x || !x.title) continue; let d = String(x.date || ''); if (!isDay(d) || d < ok[0]) d = ok[0]; if (d > ok[ok.length - 1]) d = ok[ok.length - 1];
+    const t = String(x.title).slice(0, 200), s = c.subj.find(s => s.n === x.subject); if (had.has(d + t)) continue; had.add(d + t);
+    out.push({t, d, m: clamp(Math.round(+x.minutes) || 30, 5, 600), sj: s ? s.id : '', on: true});
+  }
+}
+const asPlan = (q, head, out, cut) => ({q, goal: String(head.goal || '').slice(0, 40) || '공부 계획', advice: String(head.advice || ''), assumed: String(head.assumed || ''), cut, ts: out.sort((a, b) => a.d < b.d ? -1 : a.d > b.d ? 1 : 0)});
 async function makePlan(q, extra, more) {
-  perr = '';
-  if (!isDay(q.due)) perr = '기한을 정해 주세요.';
-  else if (!q.what && !q.redo && !pics.p.length) perr = '해야 할 것을 적어 주세요.';
-  else if (!spanDays(q.due, q.kind).length) perr = q.due <= today() && q.kind === 'exam' && q.due === today() ? '시험이 오늘이에요. 종류를 과제로 바꾸면 오늘 할 일로 나눌 수 있어요.' : '기한이 이미 지났어요. 날짜를 확인해 주세요.';
-  else if (!spanDays(q.due, q.kind).some(d => !cfg().off.includes(wday(d)))) perr = '기한까지 모두 쉬는 요일이에요. 쉬는 요일을 줄여 주세요.';
-  if (perr) return renderPlan();
-  const ok = spanDays(q.due, q.kind), c = cfg(), out = more ? more.ts.slice() : [], had = new Set(out.map(x => x.d + x.t)); let head = more ? {goal: more.goal, advice: more.advice, assumed: more.assumed} : null, cut = '';
+  perr = planErr(q); if (perr) return renderPlan();
+  if (SOLO && !apiKey()) return askSheet({q, extra: extra || null, more: more || null});
+  const out = more ? more.ts.slice() : []; let head = more ? {goal: more.goal, advice: more.advice, assumed: more.assumed} : null, cut = '';
   liveT = out.map(x => x.t); pctl = new AbortController(); const mine = pctl; renderPlan(); $('pout').scrollIntoView({block: 'nearest'});
   try {
-    if (!await useSample) throw {code: 'none'};
+    if (!await getSample()) throw {code: 'none'};
     const im = pics.p.map(x => x.f), re = /"title"\s*:\s*"((?:[^"\\]|\\.)*)"/g;
     /* 한 번에 다 못 쓰면 끊긴 곳부터 이어서 받는다. 새로 늘지 않으면 멈춘다 */
     for (let turn = 0; ; turn++) {
-      const last = out.length ? out[out.length - 1].d : '', cont = out.length ? `\n\n[이미 쓴 할 일 ${out.length}개]\n${out.map(x => `${x.d} ${x.t}`).join('\n')}\n\n답이 길어 여기서 끊겼다. 위 할 일은 다시 쓰지 말고, ${last}의 남은 할 일부터 마지막 날까지 이어서 쓴다. 출력 형식은 같고 goal, advice, assumed는 빈 문자열로 둔다. 더 쓸 것이 없으면 tasks를 빈 배열로 둔다.` : '', before = out.map(x => x.t);
-      const r = await sample(prompt(q, extra) + cont, {signal: mine.signal, cache: false, ...(im.length ? {images: im} : {}),
+      const before = out.map(x => x.t);
+      const r = await sample(prompt(q, extra) + contTxt(out), {signal: mine.signal, cache: false, ...(im.length ? {images: im} : {}),
         onText: ({text}) => { if (pctl !== mine) return; liveT = before.concat([...text.matchAll(re)].map(x => { try { return JSON.parse(`"${x[1]}"`); } catch { return x[1]; } })); renderPlan(); }});
-      const o = readPlan(r.text), n0 = out.length; if (!head) head = o;
-      for (const x of o.tasks) {
-        if (!x || !x.title) continue; let d = String(x.date || ''); if (!isDay(d) || d < ok[0]) d = ok[0]; if (d > ok[ok.length - 1]) d = ok[ok.length - 1];
-        const t = String(x.title).slice(0, 200), s = c.subj.find(s => s.n === x.subject); if (had.has(d + t)) continue; had.add(d + t);
-        out.push({t, d, m: clamp(Math.round(+x.minutes) || 30, 5, 600), sj: s ? s.id : '', on: true});
-      }
+      const o = readPlan(r.text), n0 = out.length; if (!head) head = o; takeTasks(o.tasks, out, q);
       if ((o.whole && !r.truncated) || (out.length === n0 && turn)) break;
       if (out.length === n0) throw {code: 'invalid_json'};
       if (turn >= 39) { cut = '아주 긴 계획이라 여기까지 먼저 보여 드려요.'; break; }
     }
     if (!out.length) throw {code: 'invalid_json'};
   } catch (e) { if (pctl === mine) { const stop = e && e.code === 'cancelled', m = stop ? '멈춘 곳까지만 썼어요.' : e && e.code === 'none' ? NOAI : why(e); if (out.length) cut = m; else if (!stop) perr = m; } }
-  if (pctl === mine) {
-    liveT = null; pctl = null;
-    if (out.length && head) plan = {q, goal: String(head.goal || '').slice(0, 40) || '공부 계획', advice: String(head.advice || ''), assumed: String(head.assumed || ''), cut, ts: out.sort((a, b) => a.d < b.d ? -1 : a.d > b.d ? 1 : 0)};
-  }
+  if (pctl === mine) { liveT = null; pctl = null; if (out.length && head) plan = asPlan(q, head, out, cut); }
   draft(); renderPlan();
+}
+/* 키가 없을 때: 클로드 앱에 요청을 붙여 넣고, 받은 답을 다시 가져온다 */
+const askTxt = a => prompt(a.q, a.extra) + contTxt(a.more ? a.more.ts : []) + '\n\n답은 설명 없이 JSON만 코드 블록 하나에 담아 준다.';
+function askSheet(a) {
+  ls.set('ask', a); renderPlan();
+  open(`<h2>클로드 앱에서 계획 받기</h2><ol class="steps"><li>아래 버튼을 누르면 요청이 복사되고 클로드가 열려요.</li><li>클로드 대화창에 붙여 넣고 보내요.${pics.p.length ? ' 고른 사진도 함께 올려 주세요.' : ''}</li><li>받은 답을 복사하고 여기로 돌아와 붙여 넣어요.</li></ol>
+  <a class="btn main" href="https://claude.ai/new" target="_blank" rel="noopener" data-a="askcopy">요청 복사하고 클로드 열기</a>
+  <label class="f" for="ans">클로드가 준 답<textarea id="ans" name="x" rows="4" placeholder="여기에 붙여 넣기"></textarea></label><p class="err" id="aerr2" hidden></p>
+  <div class="foot"><button class="btn main grow">계획 불러오기</button><button type="button" class="btn" data-a="askpaste">붙여넣기</button></div>
+  <div class="row wrapx"><button type="button" class="btn sm" data-a="key">API 키로 바로 받기</button><button type="button" class="btn sm bare" data-a="close">닫기</button></div>`, f => takeAnswer(String(f.get('x'))));
+}
+function takeAnswer(text) {
+  const a = ls.get('ask'), bad = m => { $('aerr2').textContent = m; $('aerr2').hidden = false; return false; };
+  if (!a) return true; if (!text.trim()) return bad('클로드의 답을 붙여 넣어 주세요.');
+  if (text.includes('[학생이 적은 내용]')) return bad('클로드에게 보낸 요청이 붙여졌어요. 클로드가 준 답을 복사해 주세요.');
+  const o = readPlan(text), out = a.more ? a.more.ts.slice() : [], n = out.length; takeTasks(o.tasks, out, a.q);
+  if (out.length === n) return bad(o.whole && n ? '더 쓸 할 일이 없대요. 지금 계획을 그대로 쓰면 돼요.' : '답에서 할 일을 찾지 못했어요. 코드 블록 전체를 복사했는지 확인해 주세요.');
+  plan = asPlan(a.q, a.more || o, out, o.whole ? '' : '답이 중간에 끊겼어요.'); perr = ''; ls.set('ask', null); draft(); renderPlan(); later(() => $('pout').scrollIntoView({block: 'start'})); render(); return true;
 }
 function planQ() { return {what: $('what').value.trim(), due: $('due').value, kind: $('kind').value}; }
 function redo(ids, due, goal) {
@@ -795,8 +824,8 @@ function acceptPlan() {
 const opt = (v, cur, l) => `<option value="${esc(v)}"${String(v) === String(cur) ? ' selected' : ''}>${esc(l)}</option>`;
 const HOURS = [30, 60, 90, 120, 150, 180, 210, 240, 300, 360, 420, 480, 540, 600, 720];
 function renderPlan() {
-  if (SOLO) return renderGoals();
   const c = cfg(), td = today();
+  { const w = SOLO && !apiKey() && !plan && ls.get('ask'); fill($('pwait'), w ? '<button type="button" class="btn" data-a="askback">클로드에게 받은 답 붙여넣기</button>' : ''); $('pwait').hidden = !w; }
   $('perr').textContent = perr; $('perr').hidden = !perr; $('pgo').disabled = !!liveT;
   $('due').min = td;
   fill($('duec'), [['3일 뒤', 3], ['1주 뒤', 7], ['2주 뒤', 14], ['한 달 뒤', 30]].map(([l, n]) => `<button type="button" class="chip" data-a="due" data-d="${addD(td, n)}" data-k="q${n}" aria-pressed="${$('due').value === addD(td, n)}">${l}</button>`).join(''));
@@ -822,7 +851,7 @@ function renderGoals() {
   const td = today();
   const gs = Object.entries(S.goals).sort((a, b) => (a[1].due < td) - (b[1].due < td) || (a[1].due < b[1].due ? -1 : 1)), ts = all();
   fill($('goals'), gs.length ? gs.map(([id, g]) => { const x = ts.filter(t => t.goal === id), dn = x.filter(t => t.done).length, p = x.length ? dn / x.length : 0;
-    return `<div class="gl" data-fk="${esc(id)}"><span class="dd${g.due < td ? ' past' : ''}">${dday(g.due)}</span><button class="grow" data-a="goal" data-id="${esc(id)}" data-k="g${esc(id)}"><span class="t">${esc(g.t)}</span><br><span class="soft">${md_(g.due)} ${WD[wday(g.due)]}요일${x.length ? ` · ${x.length}개 중 ${dn}개 완료` : ''}</span>${x.length ? `<span class="pl" style="display:block;margin-top:7px"><i style="width:${p * 100}%"></i></span>` : ''}</button>${!SOLO && x.length > dn && g.due >= td ? `<button class="btn sm" style="background:#fff" data-a="regoal" data-id="${esc(id)}">다시 짜기</button>` : ''}</div>`; }).join('')
+    return `<div class="gl" data-fk="${esc(id)}"><span class="dd${g.due < td ? ' past' : ''}">${dday(g.due)}</span><button class="grow" data-a="goal" data-id="${esc(id)}" data-k="g${esc(id)}"><span class="t">${esc(g.t)}</span><br><span class="soft">${md_(g.due)} ${WD[wday(g.due)]}요일${x.length ? ` · ${x.length}개 중 ${dn}개 완료` : ''}</span>${x.length ? `<span class="pl" style="display:block;margin-top:7px"><i style="width:${p * 100}%"></i></span>` : ''}</button>${x.length > dn && g.due >= td ? `<button class="btn sm" style="background:#fff" data-a="regoal" data-id="${esc(id)}">다시 짜기</button>` : ''}</div>`; }).join('')
     : '<p class="empty">시험이나 제출일을 넣으면 오른쪽 위에 D-day가 떠요. AI 계획을 만들면 자동으로 생깁니다.</p>');
 }
 const grow = el => el.querySelectorAll('.pi textarea').forEach(t => { t.style.height = 'auto'; if (t.scrollHeight) t.style.height = t.scrollHeight + 3 + 'px'; });
@@ -864,7 +893,7 @@ function renderLog() {
 }
 let revT = null, revE = '';
 function renderRev() {
-  $('rev').hidden = SOLO; if (SOLO) return;
+  { const no = SOLO && !apiKey(); $('rev').hidden = no; if (no) return; }
   const r = S.state.review;
   fill($('rev'), `<div class="row wrapx"><h2>클로드의 한 주 피드백</h2><button class="btn sm end" data-a="review" data-k="rv" ${revT !== null ? 'disabled' : ''}>${r ? '다시 받기' : '피드백 받기'}</button></div>${revE ? `<p class="err">${esc(revE)}</p>` : ''}${revT !== null ? `<div class="rv">${revT ? md(revT) : '기록을 읽고 있어요'}</div>` : r ? `<div class="rv">${md(r.text)}</div><small>${nice(dayOf(r.at))}에 받음</small>` : '<p class="soft">최근 2주 공부 기록과 할 일을 보고, 잘된 점과 다음 주에 바꿀 점을 짚어 줍니다.</p>'}`);
 }
@@ -877,7 +906,7 @@ const goalsTxt = () => Object.values(S.goals).filter(g => g.due >= today()).sort
 async function review() {
   revT = ''; revE = ''; renderRev();
   try {
-    if (!await useSample) throw {code: 'none'};
+    if (!await getSample()) throw {code: 'none'};
     const est = all().filter(t => t.done && t.m && spent(t.id) > 60).slice(-15).map(t => `${t.t}: 예상 ${t.m}분, 실제 ${Math.round(spent(t.id) / 60)}분`).join('\n');
     const {text} = await sample(`한국 학생의 공부 기록을 보고 한 주 피드백을 써 줘. 한국어 해요체로, 400자 안팎. 숫자를 근거로 잘된 점 1가지, 문제 1~2가지, 다음 주에 바로 할 수 있는 행동 2~3가지를 써. 기록에 없는 일은 추측하지 말고, 기록이 적으면 적다고 말해. 과한 칭찬은 하지 마.\n\n하루 목표: ${hm(cfg().goal)}\n다가오는 기한: ${goalsTxt()}\n지난 2주(마지막 줄이 오늘, 오늘은 아직 진행 중):\n${facts(14)}\n${est ? '예상과 실제 시간:\n' + est : ''}`, {cache: false, onText: ({text}) => { revT = text; renderRev(); }});
     patch('state', 'review', {text, at: Date.now()});
@@ -889,8 +918,9 @@ async function review() {
 let kt = null;
 function katexLoad() {
   if (kt) return; kt = 1;
-  const u = 'https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.', l = document.createElement('link'), s = document.createElement('script');
-  l.rel = 'stylesheet'; l.href = u + 'css'; s.src = u + 'js'; s.onload = () => { $('chat')._h = ''; renderAsk(); }; document.head.append(l, s);
+  const u = 'https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.', l = document.createElement('link');
+  l.rel = 'stylesheet'; l.href = u + 'css'; l.crossOrigin = 'anonymous'; l.integrity = 'sha384-n8MVd4RsNIU0tAv4ct0nTaAbDJwPJzDEaqSD1odI+WdtXRGWt2kTvGFasHpSy3SV'; document.head.append(l);
+  loadJs(u + 'js', 'sha384-XjKyOOlGwcjNTAIQHIpgOno0Hl1YQqzUOEleOLALmuqehneUG+vnGctmUb0ZY0l8').then(() => { $('chat')._h = ''; renderAsk(); }, () => { kt = null; });
 }
 const tex = (a, big, src) => { if (window.katex) try { return `<span class="${big ? 'mx' : ''}" ${big ? 'style="display:block"' : ''}>${katex.renderToString(a, {displayMode: big, throwOnError: false, trust: false})}</span>`; } catch {} return esc(src); };
 function md(src) {
@@ -915,7 +945,8 @@ function md(src) {
 }
 let chat = [], ans = null, actl = null, aerr = '';
 function renderAsk() {
-  if (SOLO) return;
+  if (SOLO) { const no = !apiKey(); $('askcard').hidden = !no; $('chat').hidden = $('askf').hidden = no; if (no) return; }
+  katexLoad();
   const ts = ans ? chat : (S.state.chat && S.state.chat.turns) || []; if (!ans) chat = ts;
   $('how').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === cfg().how));
   fill($('chat'), (ts.length || ans ? ts.map(t => t.r === 'user' ? `<div class="me">${esc(t.c)}${t.p ? `<br><small>사진 ${t.p}장</small>` : ''}</div>` : `<div class="cl">${md(t.c)}</div>`).join('') : `<div style="display:grid;gap:6px;padding-top:4px"><h2>막히는 게 있으면 물어보세요</h2><p class="soft">클로드는 내 할 일과 기한, 공부 시간을 알고 답해요. "내일 영어 단어 30분 추가해 줘"처럼 말하면 할 일에도 넣어 줍니다.</p></div><div class="sug">${['이차함수 최댓값 구하는 법을 예제로 알려 줘', '오늘 할 일 중에 뭐부터 하면 좋을까?', '집중이 안 될 때 바로 해 볼 수 있는 방법 알려 줘'].map(t => `<button class="chip" data-a="sug" data-t="${t}">${t}</button>`).join('')}</div>`)
@@ -941,7 +972,7 @@ ${cfg().how === 'hint' ? '문제 풀이를 물으면 답을 바로 주지 말고
     }}];
   const keepA = t => { if (t) chat = [...chat, {r: 'assistant', c: t.slice(0, 12000)}]; };
   try {
-    if (!await useSample) throw {code: 'none'};
+    if (!await getSample()) throw {code: 'none'};
     const turns = chat.slice(-20); while (turns.length && turns[0].r !== 'user') turns.shift();
     const r = await sample([{role: 'user', content: rules}, ...turns.map(t => ({role: t.r, content: t.c + (t.p && t !== turns[turns.length - 1] ? ' (사진 첨부했음)' : '')}))], {cache: false, signal: actl.signal, ...(im.length ? {images: im} : {}), ...(lim && lim.tools ? {tools} : {}), onText: ({text}) => { ans = {t: text}; renderAsk(); bottom(); }});
     keepA(r.text); if (r.truncated) aerr = '답이 길어서 중간에 끊겼어요. 이어서 써 달라고 해 보세요.';
@@ -961,6 +992,22 @@ sheet.addEventListener('cancel', e => { e.preventDefault(); shut(); });
 const foot = (extra = '') => `<div class="foot"><button class="btn main grow">저장</button>${extra}<button type="button" class="btn bare" data-a="close">닫기</button></div>`;
 
 const ACT = {
+  askcopy: () => { const a = ls.get('ask'); if (a) navigator.clipboard.writeText(askTxt(a)).then(() => toast('요청을 복사했어요. 클로드에 붙여 넣어 주세요'), () => toast('복사하지 못했어요. 다시 눌러 주세요')); },
+  askpaste: async () => { let t = ''; try { t = await navigator.clipboard.readText(); } catch { $('ans').focus(); return toast('칸을 길게 눌러 붙여 넣어 주세요'); } $('ans').value = t; if (takeAnswer(t)) shut(); },
+  askback: () => { const a = ls.get('ask'); if (a) askSheet(a); },
+  key: () => {
+    const has = apiKey(), c = cfg(), M = [['claude-opus-5-6', 'Opus 5.6 (가장 똑똑함)'], ['claude-sonnet-5-6', 'Sonnet 5.6 (절반 가격)'], ['claude-haiku-5-5', 'Haiku 5.5 (가장 저렴)']];
+    open(`<h2>클로드 API 키</h2><p>키를 넣으면 이 앱에서 바로 계획을 짜고 질문할 수 있어요. 클로드 구독과는 별개로, 쓴 만큼 요금이 나와요.</p><ol class="steps"><li><a href="https://platform.claude.com/keys/api-keys" target="_blank" rel="noopener">클로드 콘솔</a>에 가입하고 금액을 충전해요.</li><li>콘솔에서 월 사용 한도를 낮게 정해 두면 안심이에요.</li><li>새 키를 만들어 아래에 붙여 넣어요.</li></ol>
+    <label class="f" for="kk">API 키<input id="kk" name="k" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="${has ? '저장된 키가 있어요' : 'sk-ant-…'}"></label><label class="f" for="km">모델<select id="km" name="m">${M.map(([v, l]) => opt(v, c.model, l)).join('')}</select></label>
+    <p class="err" id="kerr" hidden></p><p class="soft">키는 이 기기에만 저장되고 클로드로만 전송돼요. 다른 사람과 함께 쓰는 기기에는 넣지 마세요.${spent$().usd ? ` 이번 달에 쓴 금액은 약 $${spent$().usd.toFixed(2)}예요.` : ''}</p>${has ? '<div><button type="button" class="btn sm" data-a="keydel">키 지우기</button></div>' : ''}${foot()}`,
+    f => { const k = String(f.get('k')).trim() || has, m = f.get('m'), say = t => { $('kerr').textContent = t; $('kerr').hidden = false; }; if (!k) { say('키를 붙여 넣어 주세요.'); return false; }
+      const b = sheet.querySelector('.foot .main'); b.disabled = true; b.textContent = '확인하는 중';
+      (async () => { let e = ''; try { await loadJs('vendor/anthropic.js'); await loadJs('claude.js'); e = await SoloClaude.check(k, m); } catch (x) { e = 'offline'; }
+        if (e) { if ($('kerr')) { b.disabled = false; b.textContent = '저장'; say(why({code: e})); } return; }
+        ls.set('key', k); sample = null; saveCfg({model: m}); shut(); toast('클로드를 연결했어요'); later(() => getSample().catch(() => {})); render(); })();
+      return false; });
+  },
+  keydel: () => { ls.set('key', null); sample = null; lim = null; renderUp(); shut(); render(); toast('이 기기에서 키를 지웠어요'); },
   close: () => shut(),
   fs: () => { fsTried = true; fsEl() ? fsOff() : fsOn('app', true); },
   copyurl: async () => { try { await navigator.clipboard.writeText(HOME); toast('주소를 복사했어요'); } catch { $('hl').focus(); $('hl').select(); toast('주소를 길게 눌러 복사해 주세요'); } },
@@ -1061,6 +1108,7 @@ const ACT = {
     <label class="f" for="cq">끝날 때 알림음<select id="cq" name="sound">${opt(1, c.sound ? 1 : 0, '켜기') + opt(0, c.sound ? 1 : 0, '끄기')}</select></label>
     <label class="f" for="cf">처음 누를 때 전체 화면으로<select id="cf" name="fs">${opt(1, c.fs ? 1 : 0, '켜기') + opt(0, c.fs ? 1 : 0, '끄기')}</select></label>
     <fieldset class="f"><legend>과목</legend><div id="sjl">${c.subj.map(row).join('')}</div><div><button type="button" class="btn sm" data-a="addsub">과목 추가</button></div></fieldset>
+    ${SOLO ? `<div class="f"><span style="font-weight:600">클로드 연결</span><div class="row wrapx"><button type="button" class="btn sm" data-a="key">${apiKey() ? 'API 키 연결됨' : 'API 키 넣기'}</button></div></div>` : ''}
     <div class="f"><span style="font-weight:600">기록 옮기기</span><div class="row wrapx"><button type="button" class="btn sm" data-a="outp">내보내기</button><button type="button" class="btn sm" data-a="inp">가져오기</button></div></div>
     ${old ? `<div><button type="button" class="btn sm" data-a="tidy">90일 지난 완료 항목 ${old}개 정리</button></div>` : ''}<p class="soft">${mode === 'db' ? '내 claude.ai 계정에 저장되고, 나만 볼 수 있어요.' : '이 기기의 브라우저에만 저장돼요.'}</p>${foot()}`,
     f => { const v = Object.fromEntries(f), i = (k, a, b) => clamp(parseInt(v[k]) || BASE[k], a, b); saveCfg({goal: +v.goal, dayStart: +v.dayStart, focus: i('focus', 1, 180), brk: i('brk', 1, 60), long: i('long', 1, 90), sound: v.sound === '1', fs: v.fs === '1', subj: [...$('sjl').children].map(r => ({id: r.dataset.id, n: r.querySelector('input').value.trim(), c: +r.dataset.c})).filter(s => s.n)}); sel = today(); wk = monday(sel); render(); });
@@ -1099,11 +1147,9 @@ document.addEventListener('submit', e => {
 $('q').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && matchMedia('(hover:hover)').matches) { e.preventDefault(); askQ($('q').value.trim()); } });
 $('awd').addEventListener('change', e => saveCfg({availWd: +e.target.value})); $('awe').addEventListener('change', e => saveCfg({availWe: +e.target.value}));
 
-/* 별도 주소에는 클로드가 없다: 계획은 클로드 쪽에서 만들어 옮겨 온다 */
+/* 별도 주소: 키가 없을 때 질문 화면에 보일 안내 */
 function solo() {
-  const card = (t, l) => `<section class="panel fromc"><h2>${t}</h2><ol>${l.map(x => `<li>${x}</li>`).join('')}</ol><div class="row wrapx"><a class="btn main" href="${HOME}" target="_blank" rel="noopener">클로드 플래너 열기</a>`;
-  $('planf').outerHTML = card('계획은 클로드에서 만들어 가져와요', ['클로드 플래너에서 AI 계획을 만들고 할 일에 넣어요.', '클로드 플래너의 설정에서 기록 내보내기를 누르고 복사해요.', '여기로 돌아와 가져오기에 붙여 넣어요.']) + '<button class="btn" data-a="inp">가져오기</button></div></section>';
-  $('v-ask').innerHTML = card('질문은 클로드 플래너에서 할 수 있어요', ['클로드 플래너를 열고 질문 메뉴로 가요.', '글이나 사진으로 물어보면 힌트부터 알려 줘요.']) + '</div></section>';
+  $('v-ask').insertAdjacentHTML('afterbegin', `<section class="panel fromc" id="askcard"><h2>질문은 두 가지 방법으로 할 수 있어요</h2><ol><li>클로드 플래너를 열어 질문 메뉴에서 물어봐요. 따로 돈이 들지 않아요.</li><li>API 키를 넣으면 이 앱에서 바로 물어볼 수 있어요. 쓴 만큼 요금이 나와요.</li></ol><div class="row wrapx"><a class="btn main" href="${HOME}#ask" target="_blank" rel="noopener">클로드 플래너 열기</a><button class="btn" data-a="key">API 키 넣기</button></div></section>`);
 }
 
 /* ---------- 화면 전환과 초안 보관 ---------- */
@@ -1113,7 +1159,7 @@ const rise = el => el.querySelectorAll('.tracks button>i>u').forEach((u, i) => {
 function show(next, dir) {
   view = next; VIEWS.forEach(v => $('v-' + v).hidden = v !== view);
   $('h1').innerHTML = `${HEAD[view][0]} <span>${HEAD[view][1]}</span>`; $('crumb').textContent = '공부 플래너 / ' + HEAD[view][2];
-  if (view === 'ask') katexLoad();
+  if (apiKey() && (view === 'ask' || view === 'plan')) getSample().catch(() => {});
   scrollTo(0, 0); draw(); if (view === 'plan') grow($('pout'));
   if (!dir) return;
   const v = $('v-' + view); move($('h1'), [{opacity: 0, transform: `translateX(${dir * 30}px)`}, {opacity: 1, transform: 'none'}], 520);
@@ -1157,6 +1203,7 @@ function boot(d) {
   document.addEventListener('visibilitychange', () => { if (!document.hidden) { tick(); if (T.from) awake(true); render(); } });
   connect();
 }
+if (SOLO) solo();
 const hot = window.claude && claude.hot;
 if (hot && hot.snapshot) hot.snapshot(state);
 if (hot && hot.ready) hot.ready(boot); else boot(hot && hot.data);
@@ -1166,6 +1213,6 @@ if (APP) {
   document.querySelector('meta[name=viewport]').content = 'width=device-width,initial-scale=1,viewport-fit=cover';
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 }
-if (SOLO) { solo(); $('note').addEventListener('click', () => { ls.set('tip', 1); render(); }); }
+if (SOLO) { $('note').addEventListener('click', () => { ls.set('tip', 1); render(); }); }
 if (SOLO && navigator.serviceWorker) navigator.serviceWorker.register('sw.js').catch(() => {});
 }

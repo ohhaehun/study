@@ -62,7 +62,7 @@
   /* ---------- 음악 파일을 피아노로 ---------- */
   const TF = 'https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@3.21.0/dist/tf.es2017.min.js';
   let model = null;
-  const script = u => new Promise((y, n) => { const s = document.createElement('script'); s.src = u; s.onload = y; s.onerror = () => n({code: 'load'}); document.head.append(s); });
+  const script = u => new Promise((y, n) => { const s = document.createElement('script'); s.src = u; s.integrity = 'sha384-MswDqq9Mj5WGeJwUX+q839g4bhoqUCUN035LlMprYUDBBNlorT+rPMmQduskraao'; s.crossOrigin = 'anonymous'; s.onload = y; s.onerror = () => n({code: 'load'}); document.head.append(s); });
   async function ready() {
     if (!root.tf) await script(TF);
     if (!model) model = (async () => { await tf.ready(); const j = await (await fetch('piano/model.json')).json(), b = atob(j.weights), w = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) w[i] = b.charCodeAt(i); return tf.loadGraphModel({load: async () => ({modelTopology: j.modelTopology, format: j.format, weightSpecs: j.weightSpecs, weightData: w.buffer})}); })().catch(e => { model = null; throw e; });

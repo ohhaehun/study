@@ -2,6 +2,7 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net/npm/katex@0.16.9/ https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@3.21.0/; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net/npm/; font-src https://cdn.jsdelivr.net/npm/; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://api.anthropic.com; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>공부 타이머 플래너</title>
 <meta name="claude:search" content="공부 시간을 재고 할 일을 관리하는 학생용 대시보드. 시작을 누르면 흰 점으로 된 숫자 시계가 전체 화면에 뜨고 목표 달성률이 소수점 4자리까지 올라간다. 공부할 때 잔잔한 피아노를 틀고 가진 음악 파일을 피아노 편곡으로 바꿀 수 있다. 스톱워치·뽀모도로·모의시험, 한 달 달력, D-day, 과목별 통계가 있고, 해야 할 것과 기한을 적으면 클로드가 날짜별 할 일로 나눠 준다. 회색 바탕에 검은 사이드바와 번짐 카드. study timer, pomodoro, to-do list, planner dashboard, 열품타, 스터디 플래너.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -319,7 +320,7 @@ body.full #toast{bottom:auto;top:max(84px,11vh)}
 .solo #full{padding-top:calc(var(--top) + 12px);padding-bottom:calc(max(18px,2.4vw) + var(--low))}.solo #full>.pane{top:calc(var(--top) + 6px);bottom:calc(14px + var(--low))}
 @media(max-width:899px) and (orientation:portrait){.solo #full>.pane{top:auto}}
 @media(max-width:699px){.solo .side{bottom:calc(10px + var(--low))}}
-.fromc{display:grid;gap:12px}.fromc ol{display:grid;gap:7px;padding-left:20px;list-style:decimal}
+.fromc{display:grid;gap:12px}.fromc ol,.steps{display:grid;gap:7px;padding-left:20px;list-style:decimal}
 @media(min-width:1040px){
  .app{grid-template-columns:224px minmax(0,1fr)}
  .g{grid-template-columns:minmax(0,1fr) 296px;align-items:stretch}#v-cal .g{grid-template-columns:minmax(0,1fr) 278px;align-items:start}#use{display:flex;flex-direction:column}#use .tracks{flex:1 1 168px;max-height:300px;min-height:168px;height:auto}
@@ -456,6 +457,7 @@ body.full #toast{bottom:auto;top:max(84px,11vh)}
   </div>
   <fieldset class="f"><legend>쉬는 요일</legend><div class="days" id="offd"></div></fieldset>
   <fieldset class="f"><legend>빡빡함</legend><div class="seg" id="pace"><button type="button" data-a="pace" data-v="easy">여유 있게</button><button type="button" data-a="pace" data-v="mid">보통</button><button type="button" data-a="pace" data-v="hard">촘촘하게</button></div></fieldset>
+  <div id="pwait" hidden></div>
   <p class="err" id="perr" role="alert" hidden></p>
   <button class="btn go" id="pgo"><i><svg class="i"><use href="#i-ar"/></svg></i>클로드에게 계획 받기</button>
  </form>
