@@ -23,7 +23,7 @@
 
   /* 곡을 이어서 연주한다. next()가 다음 곡 {notes, dur, id}를 준다 */
   class Player {
-    constructor(ctx, dest) { this.ctx = ctx; this.vol = ctx.createGain(); this.vol.gain.value = 0; const dry = ctx.createGain(), wet = ctx.createGain(), r = room(ctx); this.in = ctx.createGain(); dry.gain.value = .82; wet.gain.value = .3; this.in.connect(dry); this.in.connect(r); r.connect(wet); dry.connect(this.vol); wet.connect(this.vol); const lim = ctx.createDynamicsCompressor(); lim.threshold.value = -9; lim.ratio.value = 8; lim.attack.value = .004; lim.release.value = .2; this.vol.connect(lim); lim.connect(dest || ctx.destination); }
+    constructor(ctx, dest) { this.ctx = ctx; this.vol = ctx.createGain(); this.vol.gain.value = 0; const dry = ctx.createGain(), wet = ctx.createGain(), r = room(ctx); this.in = ctx.createGain(); dry.gain.value = .82; wet.gain.value = .3; this.in.connect(dry); this.in.connect(r); r.connect(wet); dry.connect(this.vol); wet.connect(this.vol); const lim = ctx.createDynamicsCompressor(); lim.threshold.value = -12; lim.ratio.value = 8; lim.attack.value = .004; lim.release.value = .2; this.vol.connect(lim); lim.connect(dest || ctx.destination); }
     async play(next, vol) {
       this.next = next; this.level = vol; this.want = true; const map = this.map = await load(this.ctx); if (!this.want || this.map !== map) return;
       if (!this.song) this.begin(); else if (!this.timer) this.origin = this.ctx.currentTime + .25 - this.at;

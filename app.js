@@ -399,7 +399,7 @@ document.addEventListener('keydown', e => {
 let pl = null, heard = false, conv = null, mErr = '', cached = {}, playing = '', plErr = false;
 const songs = () => Object.entries(S.songs).map(([id, x]) => ({id, ...x})).sort((a, b) => a.c - b.c);
 const songNotes = x => cached[x.id] || (cached[x.id] = {id: x.id, notes: Piano.unpack(x.n), dur: x.dur});
-const loud = v => Math.pow(v / 100, 1.5) * 3.6;
+const loud = v => Math.pow(v / 100, 1.5) * 3;
 function nextSong() {
   const c = cfg(), l = songs();
   if (c.pno !== 'mine' || !l.length) return {...Piano.compose(Math.floor(Math.random() * 4e9)), id: 'auto'};
@@ -430,8 +430,8 @@ function musicHtml() {
   return paneHd('음악과 소리') + `<section><h3>피아노</h3><div class="row wrapx">${row('pno', '', '끄기') + row('pno', 'auto', '잔잔한 자동 연주') + row('pno', 'mine', '내 노래')}${c.pno ? `<button class="ico" data-a="mnext" aria-label="다음 곡">${ic('next')}</button>` : ''}</div>
   ${c.pno ? `<label style="display:grid;font-size:15px">크기<input type="range" id="fpvol" min="5" max="100" value="${c.pvol}"></label>` : ''}${plErr ? '<p class="err">피아노 소리를 내려받지 못했어요. 인터넷 연결을 확인해 주세요.</p>' : c.pno === 'auto' ? '<p>그때그때 새로 지어지는 곡이라 같은 곡이 반복되지 않아요.</p>' : c.pno === 'mine' && !l.length ? '<p>아직 바꾼 노래가 없어요. 아래에서 음악 파일을 골라 주세요.</p>' : ''}</section>
   <section><h3>내 노래를 피아노로 바꾸기</h3>${l.map(x => `<div class="sg"><button class="pk" data-a="msong" data-id="${esc(x.id)}" data-k="s${esc(x.id)}" aria-pressed="${c.pno === 'mine' && (playing === x.id || !playing && c.song === x.id)}"><span class="grow"><b>${esc(x.t)}</b><small>${Math.floor(x.dur / 60)}분 ${Math.round(x.dur % 60)}초</small></span></button><button class="ico" data-a="mdel" data-id="${esc(x.id)}" aria-label="${esc(x.t)} 지우기">${ic('x')}</button></div>`).join('')}
-  ${conv ? `<div style="display:grid;gap:8px"><b style="font-weight:500">${esc(conv.t)}</b><div class="bar"><i id="cbar" style="width:${conv.p * 100}%"></i></div><div class="row"><p class="grow" id="cmsg">${esc(conv.m)} · ${Math.round(conv.p * 100)}%</p><button class="btn sm" data-a="mstop">멈추기</button></div></div>` : `<label class="btn up">${ic('note')}음악 파일 고르기<input type="file" id="mfile" accept="audio/*,.mp3,.m4a,.wav,.aac,.flac" aria-label="피아노로 바꿀 음악 파일"></label>`}
-  ${mErr ? `<p class="err">${esc(mErr)}</p>` : ''}<p>멜로디와 코드를 알아듣고 느린 피아노로 다시 편곡해요. 파일은 이 기기에서만 처리되고, 만들어진 악보만 저장돼요.</p></section>
+  ${conv ? `<div style="display:grid;gap:8px"><b style="font-weight:500">${esc(conv.t)}</b><div class="bar"><i id="cbar" style="width:${conv.p * 100}%"></i></div><div class="row"><p class="grow" id="cmsg">${esc(conv.m)} · ${Math.round(conv.p * 100)}%</p><button class="btn sm" data-a="mstop">멈추기</button></div></div>` : `<label class="btn up">${ic('note')}음악 파일 고르기<input type="file" id="mfile" accept="audio/*,video/mp4,video/quicktime,.mp3,.m4a,.wav,.aac,.flac" aria-label="피아노로 바꿀 음악 파일"></label>`}
+  ${mErr ? `<p class="err">${esc(mErr)}</p>` : ''}<p>멜로디와 코드를 알아듣고 느린 피아노로 다시 편곡해요. 소리가 담긴 화면 녹화도 골라 볼 수 있어요. 파일은 이 기기에서만 처리되고, 만들어진 악보만 저장돼요.</p></section>
   <section><h3>애플 뮤직에서 피아노 버전 듣기</h3><form id="amf" class="row"><label class="sr" for="amq">노래 제목</label><input id="amq" autocomplete="off" placeholder="노래 제목이나 가수" value="${esc(amText)}"><a class="btn main" id="amgo" target="_blank" rel="noopener" data-a="amopen" href="${esc(amUrl((amText || '잔잔한') + ' 피아노'))}">찾기</a></form>
   <div class="row wrapx">${['잔잔한 피아노', '공부 피아노', '이루마'].map(t => `<a class="chip" style="text-decoration:none" target="_blank" rel="noopener" data-a="amopen" href="${esc(amUrl(t))}">${t}</a>`).join('')}</div>
   ${(c.am || []).map((x, i) => `<div class="sg"><a class="pk" style="text-decoration:none" target="_blank" rel="noopener" data-a="amopen" href="${esc(x.u)}"><span class="grow"><b>${esc(x.t)}</b><small>애플 뮤직에서 열기</small></span></a><button class="ico" data-a="amdel" data-i="${i}" aria-label="${esc(x.t)} 지우기">${ic('x')}</button></div>`).join('')}
@@ -698,7 +698,8 @@ function renderUp() {
   fill($('pimgs'), `<div class="row wrapx">${btn('p', 'btn sm', '시험 범위표 사진 넣기')}${th('p')}</div>`); $('pimgs').hidden = !im;
   fill($('aup'), btn('a', 'ico', '')); fill($('aimgs'), th('a'));
 }
-document.addEventListener('change', e => { if (e.target.id === 'fvol') return saveCfg({vol: +e.target.value}); if (e.target.id === 'fpvol') return saveCfg({pvol: +e.target.value}); if (e.target.id === 'mfile') { const f = e.target.files[0]; if (f) convertFile(f); return; }
+document.addEventListener('change', e => { if (e.target.id === 'fvol') return saveCfg({vol: +e.target.value}); if (e.target.id === 'fpvol') return saveCfg({pvol: +e.target.value}); if (e.target.id === 'ifile') { const f = e.target.files[0]; if (f) f.text().then(t => { if ($('it')) { $('it').value = t; $('ierr').hidden = true; } }); return; }
+  if (e.target.id === 'mfile') { const f = e.target.files[0]; if (f) convertFile(f); return; }
   const w = e.target.dataset && e.target.dataset.up; if (!w) return;
   const max = Math.min(4, lim.images.maxCount);
   for (const f of e.target.files) if (pics[w].length < max) pics[w].push({f, url: URL.createObjectURL(f)}); else { toast(`사진은 ${max}장까지 넣을 수 있어요`); break; }
@@ -988,7 +989,7 @@ let st;
 function shut() { if (!sheet.open) return; clearTimeout(st); if (calm()) return sheet.close(); sheet.classList.add('out'); st = setTimeout(() => { sheet.classList.remove('out'); sheet.close(); }, 180); }
 function open(html, save) { clearTimeout(st); sheet.classList.remove('out'); sheet.innerHTML = `<form>${html}</form>`; sheet.querySelector('form').onsubmit = e => { e.preventDefault(); if (save(new FormData(e.target)) !== false) shut(); }; if (!sheet.open) sheet.showModal ? sheet.showModal() : sheet.setAttribute('open', ''); sheet.scrollTop = 0; }
 sheet.addEventListener('click', e => { if (e.target === sheet) shut(); });
-sheet.addEventListener('cancel', e => { e.preventDefault(); shut(); });
+sheet.addEventListener('cancel', e => { if (e.target !== sheet) return; e.preventDefault(); shut(); });
 const foot = (extra = '') => `<div class="foot"><button class="btn main grow">저장</button>${extra}<button type="button" class="btn bare" data-a="close">닫기</button></div>`;
 
 const ACT = {
@@ -1120,7 +1121,7 @@ const ACT = {
     open(`<h2>기록 내보내기</h2><p>아래 글자를 복사해서 다른 기기나 다른 주소의 플래너에서 가져오기에 붙여 넣으세요. 할 일, 기록, 피아노 곡이 모두 들어 있어요.</p><textarea id="ot" rows="5" readonly aria-label="내보낸 기록">${esc(txt)}</textarea><div class="foot"><button type="button" class="btn main grow" data-a="outc">복사</button><button type="button" class="btn bare" data-a="close">닫기</button></div>`, () => {});
   },
   outc: async () => { try { await navigator.clipboard.writeText($('ot').value); toast('기록을 복사했어요'); } catch { $('ot').focus(); $('ot').select(); toast('선택된 글자를 직접 복사해 주세요'); } },
-  inp: () => open(`<h2>기록 가져오기</h2><p>내보내기에서 복사한 글자를 붙여 넣어 주세요. 지금 있는 기록에 더해지고, 같은 항목은 가져온 내용으로 바뀌어요.</p><textarea id="it" name="x" rows="5" aria-label="가져올 기록"></textarea><p class="err" id="ierr" hidden>내보내기에서 복사한 글자가 아니에요. 처음부터 끝까지 복사했는지 확인해 주세요.</p>${foot().replace('저장', '가져오기')}`, f => {
+  inp: () => open(`<h2>기록 가져오기</h2><p>내보내기에서 복사한 글자를 붙여 넣거나 받은 파일을 골라 주세요. 지금 있는 기록에 더해지고, 같은 항목은 가져온 내용으로 바뀌어요.</p><label class="btn up">파일에서 고르기<input type="file" id="ifile" accept=".txt,.json,text/plain,application/json" aria-label="가져올 파일"></label><textarea id="it" name="x" rows="5" aria-label="가져올 기록"></textarea><p class="err" id="ierr" hidden>내보내기에서 복사한 글자가 아니에요. 처음부터 끝까지 복사했는지 확인해 주세요.</p>${foot().replace('저장', '가져오기')}`, f => {
     let o; try { const x = String(f.get('x')).trim(); if (!x.startsWith('STUDY1')) throw 0; o = JSON.parse(x.slice(6)); } catch { $('ierr').hidden = false; return false; }
     let n = 0; for (const c of COLS) for (const [id, v] of Object.entries(o[c] && typeof o[c] === 'object' ? o[c] : {})) { if (!v || typeof v !== 'object' || !/^[\w.~:@+-]{1,150}$/.test(id) || (c === 'state' && id === 'timer') || (c === 'days' && !isDay(id))) continue; n++; if (c === 'days' || c === 'state') patch(c, id, v); else put(c, id, v); }
     sel = today(); toast(`${n}개 항목을 가져왔어요`);
