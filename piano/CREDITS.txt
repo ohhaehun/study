@@ -1,0 +1,7 @@
+Piano recordings: Salamander Grand Piano V3 by Alexander Holm, CC BY 3.0
+https://creativecommons.org/licenses/by/3.0/
+Changes: a subset of notes, trimmed to 7.5 seconds with a fade and re-encoded.
+
+model.json: Basic Pitch by Spotify AB, Apache License 2.0
+https://github.com/spotify/basic-pitch-ts
+Changes: topology and weights packed into one file.
