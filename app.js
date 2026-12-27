@@ -86,12 +86,15 @@ const del = (c, id) => write(c, id, null);
 const patch = (c, id, part) => write(c, id, merge(S[c][id] || {}, part), part);
 const saveCfg = part => patch('state', 'settings', part);
 
+let guest = false;
 async function connect() {
   const use = n => window.claude && claude.use ? claude.use(n).catch(() => null) : Promise.resolve(null);
   const slow = setTimeout(() => { stale = true; render(); }, 10000);
   const [d, u] = await Promise.all([use('db'), use('user')]);
-  const uid = d && u ? await u.id().catch(() => null) : null;
-  if (!d || !uid) {
+  const uid = d && u ? await u.id().catch(() => null) : null, may = uid && u.can ? await u.can('data.write').catch(() => null) : null;
+  /* 다른 사람의 플래너를 링크로 연 사람은 계정에 저장할 수 없으니 자기 기기에 저장한다 */
+  guest = !!d && (!uid || may === false);
+  if (!d || !uid || guest) {
     clearTimeout(slow); stale = false; mode = 'local';
     Object.assign(base, ls.get('data') || {}); COLS.forEach(c => { base[c] = base[c] || {}; calc(c); loaded[c] = 1; });
     opened(); adopt(); render(); return;
@@ -440,7 +443,7 @@ const amUrl = t => 'https://music.apple.com/kr/search?term=' + encodeURIComponen
 function musicHtml() {
   const c = {...cfg(), pno: pnoOf()}, l = songs(), row = (n, v, name) => `<button class="chip" data-a="mset" data-n="${n}" data-v="${v}" data-k="${n}${v}" aria-pressed="${c[n] === v}">${name}</button>`;
   return paneHd('음악과 소리') + `<section><h3>피아노</h3><div class="row wrapx">${row('pno', '', '끄기') + row('pno', 'auto', '잔잔한 자동 연주') + row('pno', 'mine', '내 노래')}${c.pno ? `<button class="ico" data-a="mnext" aria-label="다음 곡">${ic('next')}</button>` : ''}</div>
-  ${c.pno ? `<label style="display:grid;font-size:15px">크기<input type="range" id="fpvol" min="5" max="100" value="${c.pvol}"></label>` : ''}${plErr ? '<p class="err">피아노 소리를 내려받지 못했어요. 인터넷 연결을 확인해 주세요.</p>' : c.pno === 'auto' ? '<p>그때그때 새로 지어지는 곡이라 같은 곡이 반복되지 않아요.</p>' : c.pno === 'mine' && !l.length ? '<p>아직 바꾼 노래가 없어요. 아래에서 음악 파일을 골라 주세요.</p>' : c.pno === 'mine' ? `<p>${l.length > 1 ? `노래 ${l.length}곡을 차례대로 계속 반복해요.` : '이 노래를 계속 반복해요.'} 타이머를 켜면 저절로 시작돼요.</p>` : ''}</section>${locked ? `<section><h3>내 노래 열기</h3><p>이 앱에 들어 있는 내 노래는 잠겨 있어요. 받은 코드를 한 번만 넣으면 계속 열려 있어요.</p><form id="packf" class="row"><label class="sr" for="pcode">노래 코드</label><input id="pcode" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="노래 코드"><button class="btn main">열기</button></form>${packErr ? `<p class="err">${esc(packErr)}</p>` : ''}</section>` : ''}
+  ${c.pno ? `<label style="display:grid;font-size:15px">크기<input type="range" id="fpvol" min="5" max="100" value="${c.pvol}"></label>` : ''}${plErr ? '<p class="err">피아노 소리를 내려받지 못했어요. 인터넷 연결을 확인해 주세요.</p>' : c.pno === 'auto' ? '<p>그때그때 새로 지어지는 곡이라 같은 곡이 반복되지 않아요.</p>' : c.pno === 'mine' && !l.length ? '<p>아직 바꾼 노래가 없어요. 아래에서 음악 파일을 골라 주세요.</p>' : c.pno === 'mine' ? `<p>${l.length > 1 ? `노래 ${l.length}곡을 차례대로 계속 반복해요.` : '이 노래를 계속 반복해요.'} 타이머를 켜면 저절로 시작돼요.</p>` : ''}</section>${locked ? `<section><h3>내 노래 열기</h3><p>노래 코드를 받았다면 한 번만 넣으세요. 계속 열려 있어요. 코드가 없어도 잔잔한 자동 연주와 내 음악 파일은 쓸 수 있어요.</p><form id="packf" class="row"><label class="sr" for="pcode">노래 코드</label><input id="pcode" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="노래 코드"><button class="btn main">열기</button></form>${packErr ? `<p class="err">${esc(packErr)}</p>` : ''}</section>` : ''}
   <section><h3>내 노래를 피아노로 바꾸기</h3>${l.map(x => `<div class="sg"><button class="pk" data-a="msong" data-id="${esc(x.id)}" data-k="s${esc(x.id)}" aria-pressed="${c.pno === 'mine' && (playing === x.id || !playing && c.song === x.id)}"><span class="grow"><b>${esc(x.t)}</b><small>${Math.floor(x.dur / 60)}분 ${Math.round(x.dur % 60)}초</small></span></button>${x.fix ? '' : `<button class="ico" data-a="mdel" data-id="${esc(x.id)}" aria-label="${esc(x.t)} 지우기">${ic('x')}</button>`}</div>`).join('')}
   ${conv ? `<div style="display:grid;gap:8px"><b style="font-weight:500">${esc(conv.t)}</b><div class="bar"><i id="cbar" style="width:${conv.p * 100}%"></i></div><div class="row"><p class="grow" id="cmsg">${esc(conv.m)} · ${Math.round(conv.p * 100)}%</p><button class="btn sm" data-a="mstop">멈추기</button></div></div>` : `<label class="btn up">${ic('note')}음악 파일 고르기<input type="file" id="mfile" accept="audio/*,video/mp4,video/quicktime,.mp3,.m4a,.wav,.aac,.flac" aria-label="피아노로 바꿀 음악 파일"></label>`}
   ${mErr ? `<p class="err">${esc(mErr)}</p>` : ''}<p>멜로디와 코드를 알아듣고 느린 피아노로 다시 편곡해요. 소리가 담긴 화면 녹화도 골라 볼 수 있어요. 파일은 이 기기에서만 처리되고, 만들어진 악보만 저장돼요.</p></section>
@@ -674,7 +677,7 @@ function renderTop() {
   const td = today(), gs = Object.entries(S.goals).filter(([, g]) => g.due >= td).sort((a, b) => a[1].due < b[1].due ? -1 : 1);
   fill($('dd'), gs.length ? gs.slice(0, 2).map(([id, g]) => `<button class="who" data-a="goal" data-id="${esc(id)}"><span><b>${esc(g.t)}</b><small>${md_(g.due)} ${WD[wday(g.due)]}요일</small></span><i>${dday(g.due)}</i></button>`).join('') : '<button class="who add" data-a="goal">D-day 추가</button>');
   $('n1').textContent = all().filter(t => !t.done && t.d && t.d <= td).length || ''; $('n2').textContent = gs.length || '';
-  const n = broken ? '저장이 되지 않고 있어요. 적은 내용을 복사해 둔 뒤 새로고침해 주세요.' : stale ? '저장된 기록에 아직 연결하지 못했어요. 연결되면 자동으로 채워집니다.' : SOLO && !APP && !ls.get('tip') ? '홈 화면에 추가하면 막대 없이 전체 화면으로 열려요. 사파리의 공유 버튼을 누르고 홈 화면에 추가를 골라 주세요. 기록은 추가한 앱에서 새로 쌓이니, 옮길 기록은 그 앱에서 가져와 주세요. (누르면 닫혀요)' : mode === 'local' && !SOLO ? '지금은 이 기기에만 저장돼요. claude.ai에 로그인해서 열면 계정에 저장됩니다.' : '';
+  const n = broken ? '저장이 되지 않고 있어요. 적은 내용을 복사해 둔 뒤 새로고침해 주세요.' : stale ? '저장된 기록에 아직 연결하지 못했어요. 연결되면 자동으로 채워집니다.' : SOLO && !APP && !ls.get('tip') ? '홈 화면에 추가하면 막대 없이 전체 화면으로 열려요. 사파리의 공유 버튼을 누르고 홈 화면에 추가를 골라 주세요. 기록은 추가한 앱에서 새로 쌓이니, 옮길 기록은 그 앱에서 가져와 주세요. (누르면 닫혀요)' : mode === 'local' && !SOLO ? guest ? '공유받은 플래너라서 내 기록은 이 기기에만 저장돼요.' : '지금은 이 기기에만 저장돼요. claude.ai에 로그인해서 열면 계정에 저장됩니다.' : '';
   $('note').textContent = n; $('note').hidden = !n;
   $('stat').textContent = broken ? '저장 안 됨' : mode === 'db' ? (loaded.state ? '계정에 저장 중' : '불러오는 중') : mode === 'local' ? '이 기기에만 저장' : '연결하는 중';
 }
@@ -690,7 +693,9 @@ const WHY = {
   image_rejected: '사진을 읽지 못했어요. JPG나 PNG로 다시 골라 주세요.', images_unavailable: '이 화면에서는 사진을 보낼 수 없어요.', prompt_too_large: '내용이 너무 길어요. 나눠서 보내 주세요.', bad_key: 'API 키가 맞지 않아요. 설정에서 키를 다시 넣어 주세요.', no_model: '이 키로는 고른 모델을 쓸 수 없어요. 설정에서 다른 모델을 골라 주세요.', no_credit: '충전한 금액이 떨어졌어요. 클로드 콘솔에서 충전한 뒤 다시 시도해 주세요.', bad_request: '클로드가 요청을 받지 않았어요. 설정에서 다른 모델로 바꿔 보거나 콘솔의 충전 금액을 확인해 주세요.', offline: '인터넷에 연결되어 있지 않아요. 연결을 확인하고 다시 시도해 주세요.', empty_completion: '답이 비어 있어요. 다시 시도해 주세요.'
 };
 const why = e => WHY[e && e.code] || '클로드와 연결이 끊겼어요. 다시 시도해 주세요.';
-const NOAI = '이 화면에서는 클로드를 쓸 수 없어요. claude.ai에 로그인해서 이 페이지를 열어 주세요.';
+const NOAI = '이 화면에서는 클로드에게 바로 물어볼 수 없어요. claude.ai에 로그인했는지 확인하고, 그래도 안 되면 클로드 앱에 직접 물어봐 주세요.';
+/* 이 화면에서 클로드를 부를 수 없는 경우. 계획은 클로드 앱에서 받아 온다 */
+const CANT = ['none', 'not_granted', 'sampling_disabled', 'not_declared', 'capability_disabled', 'capability_removed'];
 /* 별도 주소의 앱: 본인 API 키가 있으면 직접 부른다. 키는 이 기기에만 두고 내보내기에도 넣지 않는다 */
 const apiKey = () => SOLO ? ls.get('key') || '' : '';
 const loadJs = (u, hash) => new Promise((y, n) => { if (document.querySelector(`script[data-u="${u}"]`)) return y(); const x = document.createElement('script'); x.src = u; x.dataset.u = u; if (hash) { x.integrity = hash; x.crossOrigin = 'anonymous'; } x.onload = () => y(); x.onerror = () => { x.remove(); n({code: 'offline'}); }; document.head.append(x); });
@@ -780,7 +785,7 @@ const asPlan = (q, head, out, cut) => ({q, goal: String(head.goal || '').slice(0
 async function makePlan(q, extra, more) {
   perr = planErr(q); if (perr) return renderPlan();
   if (SOLO && !apiKey()) return askSheet({q, extra: extra || null, more: more || null});
-  const out = more ? more.ts.slice() : []; let head = more ? {goal: more.goal, advice: more.advice, assumed: more.assumed} : null, cut = '';
+  const out = more ? more.ts.slice() : [], had = out.length; let head = more ? {goal: more.goal, advice: more.advice, assumed: more.assumed} : null, cut = '', hand = false;
   liveT = out.map(x => x.t); pctl = new AbortController(); const mine = pctl; renderPlan(); $('pout').scrollIntoView({block: 'nearest'});
   try {
     if (!await getSample()) throw {code: 'none'};
@@ -796,20 +801,24 @@ async function makePlan(q, extra, more) {
       if (turn >= 39) { cut = '아주 긴 계획이라 여기까지 먼저 보여 드려요.'; break; }
     }
     if (!out.length) throw {code: 'invalid_json'};
-  } catch (e) { if (pctl === mine) { const stop = e && e.code === 'cancelled', m = stop ? '멈춘 곳까지만 썼어요.' : e && e.code === 'none' ? NOAI : why(e); if (out.length) cut = m; else if (!stop) perr = m; } }
+  } catch (e) { if (pctl === mine) { const stop = e && e.code === 'cancelled', m = stop ? '멈춘 곳까지만 썼어요.' : e && e.code === 'none' ? NOAI : why(e); hand = !SOLO && !!e && CANT.includes(e.code) && out.length === had; if (out.length) cut = hand ? more.cut || '' : m; else if (!stop && !hand) perr = m; } }
   if (pctl === mine) { liveT = null; pctl = null; if (out.length && head) plan = asPlan(q, head, out, cut); }
-  draft(); renderPlan();
+  draft(); renderPlan(); if (hand) askSheet({q, extra: extra || null, more: more || null});
 }
 /* 키가 없을 때: 클로드 앱에 요청을 붙여 넣고, 받은 답을 다시 가져온다 */
 const askTxt = a => prompt(a.q, a.extra) + contTxt(a.more ? a.more.ts : []) + '\n\n답은 설명 없이 JSON만 코드 블록 하나에 담아 준다.';
-function askSheet(a) {
+function askSheet(a, sent) {
   ls.set('ask', a); renderPlan();
-  open(`<h2>클로드 앱에서 계획 받기</h2><ol class="steps"><li>아래 버튼을 누르면 요청이 복사되고 클로드가 열려요.</li><li>클로드 대화창에 붙여 넣고 보내요.${pics.p.length ? ' 고른 사진도 함께 올려 주세요.' : ''}</li><li>받은 답을 복사하고 여기로 돌아와 붙여 넣어요.</li></ol>
-  <a class="btn main" href="https://claude.ai/new" target="_blank" rel="noopener" data-a="askcopy">요청 복사하고 클로드 열기</a>
-  <label class="f" for="ans">클로드가 준 답<textarea id="ans" name="x" rows="4" placeholder="여기에 붙여 넣기"></textarea></label><p class="err" id="aerr2" hidden></p>
-  <div class="foot"><button class="btn main grow">계획 불러오기</button><button type="button" class="btn" data-a="askpaste">붙여넣기</button></div>
-  <div class="row wrapx"><button type="button" class="btn sm" data-a="key">API 키로 바로 받기</button><button type="button" class="btn sm bare" data-a="close">닫기</button></div>`, f => takeAnswer(String(f.get('x'))));
+  open(`<h2>클로드에서 계획 받기</h2><p>무료 클로드 계정이면 돼요. 받은 계획은 이 플래너에 바로 들어와요.</p><ol class="steps"><li>아래 버튼을 누르면 요청이 복사되고 클로드가 열려요.</li><li>클로드 대화창에 붙여 넣고 보내요.${pics.p.length ? ' 고른 사진도 함께 올려 주세요.' : ''}</li><li>받은 답을 복사하고 여기로 돌아와 "받은 답 붙여넣기"를 눌러요.</li></ol>
+  <a class="btn main" id="askgo" href="https://claude.ai/new" target="_blank" rel="noopener" data-a="askcopy">요청 복사하고 클로드 열기</a>
+  <button type="button" class="btn" id="askin" data-a="askpaste">받은 답 붙여넣기</button>
+  <label class="f" for="ans">버튼이 안 되면 여기에 직접 붙여 넣기<textarea id="ans" name="x" rows="3" placeholder="클로드가 준 답"></textarea></label><p class="err" id="aerr2" role="alert" hidden></p>
+  <div class="foot"><button class="btn grow">계획 불러오기</button><button type="button" class="btn bare" data-a="close">닫기</button></div>
+  <p class="soft">계정이 없다면 클로드를 열었을 때 무료로 만들 수 있어요. 클로드는 만 18세부터 쓸 수 있어요.</p>${SOLO ? '<div><button type="button" class="btn sm" data-a="key">API 키로 바로 받기 (유료)</button></div>' : ''}`, f => takeAnswer(String(f.get('x'))));
+  if (sent) askSent();
 }
+/* 요청을 보낸 뒤에는 답을 붙여 넣는 단추가 눈에 띄게 한다 */
+function askSent() { if (!$('askin')) return; $('askgo').classList.remove('main'); $('askin').classList.add('main'); $('askgo').textContent = '요청 다시 복사하기'; }
 function takeAnswer(text) {
   const a = ls.get('ask'), bad = m => { $('aerr2').textContent = m; $('aerr2').hidden = false; return false; };
   if (!a) return true; if (!text.trim()) return bad('클로드의 답을 붙여 넣어 주세요.');
@@ -838,7 +847,7 @@ const opt = (v, cur, l) => `<option value="${esc(v)}"${String(v) === String(cur)
 const HOURS = [30, 60, 90, 120, 150, 180, 210, 240, 300, 360, 420, 480, 540, 600, 720];
 function renderPlan() {
   const c = cfg(), td = today();
-  { const w = SOLO && !apiKey() && !plan && ls.get('ask'); fill($('pwait'), w ? '<button type="button" class="btn" data-a="askback">클로드에게 받은 답 붙여넣기</button>' : ''); $('pwait').hidden = !w; }
+  { $('free').hidden = !SOLO || !!apiKey(); const w = !apiKey() && !plan && ls.get('ask'); fill($('pwait'), w ? '<button type="button" class="btn" data-a="askback">클로드에게 받은 답 붙여넣기</button>' : ''); $('pwait').hidden = !w; }
   $('perr').textContent = perr; $('perr').hidden = !perr; $('pgo').disabled = !!liveT;
   $('due').min = td;
   fill($('duec'), [['3일 뒤', 3], ['1주 뒤', 7], ['2주 뒤', 14], ['한 달 뒤', 30]].map(([l, n]) => `<button type="button" class="chip" data-a="due" data-d="${addD(td, n)}" data-k="q${n}" aria-pressed="${$('due').value === addD(td, n)}">${l}</button>`).join(''));
@@ -1055,9 +1064,9 @@ function takeAll(o) {
 }
 
 const ACT = {
-  askcopy: () => { const a = ls.get('ask'); if (a) navigator.clipboard.writeText(askTxt(a)).then(() => toast('요청을 복사했어요. 클로드에 붙여 넣어 주세요'), () => toast('복사하지 못했어요. 다시 눌러 주세요')); },
+  askcopy: () => { const a = ls.get('ask'); setTimeout(askSent, 300); if (a) navigator.clipboard.writeText(askTxt(a)).then(() => toast('요청을 복사했어요. 클로드에 붙여 넣어 주세요'), () => toast('복사하지 못했어요. 다시 눌러 주세요')); },
   askpaste: async () => { let t = ''; try { t = await navigator.clipboard.readText(); } catch { $('ans').focus(); return toast('칸을 길게 눌러 붙여 넣어 주세요'); } $('ans').value = t; if (takeAnswer(t)) shut(); },
-  askback: () => { const a = ls.get('ask'); if (a) askSheet(a); },
+  askback: () => { const a = ls.get('ask'); if (a) askSheet(a, true); },
   key: () => {
     const has = apiKey(), c = cfg(), M = [['claude-opus-5-6', 'Opus 5.6 (가장 똑똑함)'], ['claude-sonnet-5-6', 'Sonnet 5.6 (절반 가격)'], ['claude-haiku-5-5', 'Haiku 5.5 (가장 저렴)']];
     open(`<h2>클로드 API 키</h2><p>키를 넣으면 이 앱에서 바로 계획을 짜고 질문할 수 있어요. 클로드 구독과는 별개로, 쓴 만큼 요금이 나와요.</p><ol class="steps"><li><a href="https://platform.claude.com/keys/api-keys" target="_blank" rel="noopener">클로드 콘솔</a>에 가입하고 금액을 충전해요.</li><li>콘솔에서 월 사용 한도를 낮게 정해 두면 안심이에요.</li><li>새 키를 만들어 아래에 붙여 넣어요.</li></ol>
