@@ -1,6 +1,6 @@
 /* 따로 설치한 앱에서만 쓴다: 한 번 열면 인터넷 없이도 켜진다.
    새 버전은 뒤에서 모두 받아 둔 다음에 바꾸므로, 받다가 끊겨도 쓰던 앱은 그대로 열린다 */
-const NAME = 'study-9';
+const NAME = 'study-10';
 const SHELL = ['./', 'index.html', 'app.js', 'flow.js', 'arrange.js', 'piano.js', 'claude.js', 'vendor/anthropic.js', 'app.webmanifest', 'icon-180.png'];
 const FONT = 'https://cdn.jsdelivr.net/npm/pretendard@';
 self.addEventListener('install', e => e.waitUntil((async () => {
