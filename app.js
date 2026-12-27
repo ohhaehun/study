@@ -710,7 +710,7 @@ function renderUp() {
   fill($('pimgs'), `<div class="row wrapx">${btn('p', 'btn sm', '시험 범위표 사진 넣기')}${th('p')}</div>`); $('pimgs').hidden = !im;
   fill($('aup'), btn('a', 'ico', '')); fill($('aimgs'), th('a'));
 }
-document.addEventListener('change', e => { if (e.target.id === 'fvol') return saveCfg({vol: +e.target.value}); if (e.target.id === 'fpvol') return saveCfg({pvol: +e.target.value}); if (e.target.id === 'ifile') { const f = e.target.files[0]; if (f) f.text().then(t => { if ($('it')) { $('it').value = t; $('ierr').hidden = true; } }); return; }
+document.addEventListener('change', e => { if (e.target.id === 'fvol') return saveCfg({vol: +e.target.value}); if (e.target.id === 'fpvol') return saveCfg({pvol: +e.target.value}); if (e.target.dataset.ng) { sheet.querySelectorAll(`[data-nt="${e.target.dataset.ng}"]`).forEach(x => { x.checked = e.target.checked; }); return countNew(); } if (sheet.contains(e.target) && ['t', 's', 'g'].includes(e.target.name) && $('nwgo')) return countNew(); if (e.target.id === 'ifile') { const f = e.target.files[0]; if (f) f.text().then(t => { if ($('it')) { $('it').value = t; $('ierr').hidden = true; } }); return; }
   if (e.target.id === 'mfile') { const f = e.target.files[0]; if (f) convertFile(f); return; }
   const w = e.target.dataset && e.target.dataset.up; if (!w) return;
   const max = Math.min(4, lim.images.maxCount);
@@ -1004,6 +1004,56 @@ sheet.addEventListener('click', e => { if (e.target === sheet) shut(); });
 sheet.addEventListener('cancel', e => { if (e.target !== sheet) return; e.preventDefault(); shut(); });
 const foot = (extra = '') => `<div class="foot"><button class="btn main grow">저장</button>${extra}<button type="button" class="btn bare" data-a="close">닫기</button></div>`;
 
+/* ---------- 가져오기 ---------- */
+/* 새 계획만 골라 더하고, 이미 있는 할 일과 공부 시간, 설정은 건드리지 않는다 */
+let inPack = null, inNew = null;
+const recs = (o, c) => Object.entries(o[c] && typeof o[c] === 'object' ? o[c] : {}).filter(([id, v]) => v && typeof v === 'object' && /^[\w.~:@+-]{1,150}$/.test(id));
+const stem = id => id.split('~')[0]; /* 반복 할 일은 날짜만 다른 같은 할 일이다 */
+function findNew(o) {
+  const G = Object.fromEntries(recs(o, 'goals').filter(([, g]) => typeof g.t === 'string' && isDay(g.due))), T0 = recs(o, 'tasks'), mine = new Set(Object.keys(S.tasks).map(stem)), key = t => t.d + '|' + t.t.trim(), same = new Set(all().map(key)), seen = new Set(ls.get('seen') || []), by = new Map(), back = []; let dup = 0;
+  for (const [id, v] of T0) {
+    if (typeof v.t !== 'string' || !v.t.trim() || v.done) continue;
+    const goal = G[v.goal] || S.goals[v.goal] ? v.goal : '', t = mk({...v, t: v.t.slice(0, 200), sj: String(v.sj || ''), d: isDay(v.d) ? v.d : '', due: isDay(v.due) ? v.due : '', m: clamp(Math.round(+v.m) || 0, 0, 720), star: v.star ? 1 : 0, rep: ['daily', 'weekday', 'weekly'].includes(v.rep) ? v.rep : '', note: String(v.note || ''), o: +v.o || Date.now(), done: 0, goal});
+    if (mine.has(stem(id)) || same.has(key(t))) { dup++; continue; }
+    if (seen.has(id)) { back.push([id, t]); continue; }
+    if (!by.has(goal)) by.set(goal, []); by.get(goal).push([id, t]);
+  }
+  const used = new Set(T0.map(([, v]) => v.goal)), date = (a, b) => (a[1].d || '9') < (b[1].d || '9') ? -1 : (a[1].d || '9') > (b[1].d || '9') ? 1 : a[1].o - b[1].o;
+  for (const id of Object.keys(G)) if (!S.goals[id] && !used.has(id)) by.set(id, []);
+  const gs = [...by].map(([id, ts]) => ({id, t: id ? (S.goals[id] || G[id]).t : '따로 적은 할 일', due: id ? (S.goals[id] || G[id]).due : '', has: !!(id && S.goals[id]), ts: ts.sort(date), on: 1})).sort((a, b) => !a.id - !b.id || (a.due < b.due ? -1 : 1));
+  if (back.length) gs.push({id: '~', t: '전에 빼거나 지운 할 일', due: '', ts: back.sort(date), on: 0});
+  return {G, gs, dup, subs: o.state && o.state.settings && Array.isArray(o.state.settings.subj) ? o.state.settings.subj.filter(x => x && x.id && typeof x.n === 'string' && x.n.trim()) : [], songs: recs(o, 'songs').filter(([id, x]) => typeof x.n === 'string' && !S.songs[id] && !fixed[id])};
+}
+function pickNew(o) {
+  const n = findNew(o), any = n.gs.some(g => g.on), only = !any && n.songs.length && !recs(o, 'tasks').length, sn = id => (n.subs.find(x => x.id === id) || subj(id) || {}).n || '', span = ts => { const d = ts.map(x => x[1].d).filter(Boolean); return d.length ? (d[0] === d[d.length - 1] ? nice(d[0]) : `${nice(d[0])} ~ ${nice(d[d.length - 1])}`) : ''; };
+  inPack = o; inNew = n;
+  const box = (g, i) => { const info = [g.ts.length ? `할 일 ${g.ts.length}개` : '기한만 있어요', span(g.ts), g.due ? `기한 ${md_(g.due)}` : '', g.has ? '이미 있는 계획에 더해요' : ''].filter(Boolean).join(' · ');
+    return `<div class="nw"><input type="checkbox" data-ng="${i}" ${g.ts.length ? '' : 'name="g" value="' + esc(g.id) + '"'} ${g.on ? 'checked' : ''} aria-label="${esc(g.t)} 모두 고르기">${g.ts.length ? `<details><summary><span><b>${esc(g.t)}</b><small>${esc(info)}</small></span></summary>${g.ts.map(([id, t]) => `<label><input type="checkbox" name="t" value="${esc(id)}" data-nt="${i}" ${g.on ? 'checked' : ''}><span>${esc(t.t)}<small>${esc([t.d ? nice(t.d) : '날짜 없음', sn(t.sj), t.m ? hm(t.m) : ''].filter(Boolean).join(' · '))}</small></span></label>`).join('')}</details>` : `<p><b>${esc(g.t)}</b><small>${esc(info)}</small></p>`}</div>`; };
+  open(`<h2>${any ? '새 계획 고르기' : only ? '새 노래 가져오기' : '새로운 계획이 없어요'}</h2><p>${any ? '고른 것만 더해요. 지금 있는 할 일, 공부 시간, 설정은 그대로 둬요.' : only ? '고른 노래만 더하고 나머지는 그대로 둬요.' : '가져온 할 일은 모두 이미 있거나, 끝났거나, 전에 뺀 것이에요. 아무것도 바꾸지 않았어요.'}${any && n.dup ? ` 이미 있는 할 일 ${n.dup}개는 뺐어요.` : ''}</p>
+    ${n.gs.length ? `<div>${n.gs.map(box).join('')}</div>` : ''}
+    ${n.songs.length ? `<div>${n.songs.map(([id, x]) => `<div class="nw"><input type="checkbox" name="s" value="${esc(id)}" ${only ? 'checked' : ''} aria-label="노래 ${esc(x.t)}"><p><b>${esc(x.t || '노래')}</b><small>피아노 노래</small></p></div>`).join('')}</div>` : ''}
+    <details class="soft"><summary>공부 시간과 설정까지 전부 옮기기</summary><p style="margin:0 0 12px">새 기기로 옮길 때 쓰세요. 공부 시간, 목표, 설정, 노래까지 모두 가져오고, 같은 항목은 가져온 내용으로 바뀌어요.</p><button type="button" class="btn sm" data-a="inall">전부 옮기기</button></details>
+    <div class="foot">${n.gs.length || n.songs.length ? '<button class="btn main grow" id="nwgo">넣기</button>' : ''}<button type="button" class="btn bare" data-a="close">닫기</button></div>`, f => takeNew(new Set(f.getAll('t')), new Set(f.getAll('g')), new Set(f.getAll('s'))));
+  sheet.querySelectorAll('.nw details').forEach(d => { if (d.querySelectorAll('label').length <= 5 && n.gs.length < 3 && d.parentNode.firstElementChild.checked) d.open = true; });
+  countNew();
+}
+function countNew() {
+  sheet.querySelectorAll('[data-ng]').forEach(g => { const c = [...sheet.querySelectorAll(`[data-nt="${g.dataset.ng}"]`)]; if (!c.length) return; const k = c.filter(x => x.checked).length; g.checked = k === c.length; g.indeterminate = k > 0 && k < c.length; });
+  const b = $('nwgo'); if (!b) return; const k = sheet.querySelectorAll('[name=t]:checked').length, e = sheet.querySelectorAll('[name=g]:checked,[name=s]:checked').length; b.disabled = !(k + e); b.textContent = k ? `할 일 ${k}개 넣기` : e ? '넣기' : '넣을 것을 골라 주세요';
+}
+function takeNew(ts, gs, ss) {
+  const n = inNew; if (!n) return; const pick = n.gs.flatMap(g => g.ts).filter(([id]) => ts.has(id)), songs = n.songs.filter(([id]) => ss.has(id)), add = [], to = {}, old = cfg().subj, seen = ls.get('seen') || [];
+  const sj = id => { if (!id) return ''; if (id in to) return to[id]; const x = n.subs.find(s => s.id === id); if (!x) return to[id] = subj(id) ? id : ''; const has = old.find(s => s.n.trim() === x.n.trim()); if (has) return to[id] = has.id; const k = subj(id) ? nid() : String(id); add.push({id: k, n: x.n.trim().slice(0, 30), c: clamp(+x.c || 1, 1, 8)}); return to[id] = k; };
+  const goals = [...new Set([...gs, ...pick.map(([, t]) => t.goal)])].filter(id => id && !S.goals[id] && n.G[id]);
+  goals.forEach(id => put('goals', id, n.G[id])); pick.forEach(([id, t]) => put('tasks', id, {...t, sj: sj(t.sj)})); songs.forEach(([id, x]) => put('songs', id, x)); if (add.length) saveCfg({subj: [...old, ...add]});
+  ls.set('seen', [...new Set([...seen, ...n.gs.flatMap(g => g.ts.map(x => x[0]))])].slice(-8000)); inPack = inNew = null; render();
+  toast(pick.length ? `새 할 일 ${pick.length}개를 넣었어요` : '가져왔어요', '되돌리기', () => { pick.forEach(([id]) => del('tasks', id)); goals.forEach(id => del('goals', id)); songs.forEach(([id]) => del('songs', id)); if (add.length) saveCfg({subj: cfg().subj.filter(s => !add.some(a => a.id === s.id))}); ls.set('seen', seen); render(); });
+}
+function takeAll(o) {
+  const was = []; for (const c of COLS) for (const [id, v] of recs(o, c)) { if ((c === 'state' && id === 'timer') || (c === 'days' && !isDay(id))) continue; was.push([c, id, S[c][id] || null]); if (c === 'days' || c === 'state') patch(c, id, v); else put(c, id, v); }
+  inPack = inNew = null; sel = today(); shut(); render(); toast(`${was.length}개 항목을 가져왔어요`, '되돌리기', () => { was.forEach(([c, id, v]) => write(c, id, v)); render(); });
+}
+
 const ACT = {
   askcopy: () => { const a = ls.get('ask'); if (a) navigator.clipboard.writeText(askTxt(a)).then(() => toast('요청을 복사했어요. 클로드에 붙여 넣어 주세요'), () => toast('복사하지 못했어요. 다시 눌러 주세요')); },
   askpaste: async () => { let t = ''; try { t = await navigator.clipboard.readText(); } catch { $('ans').focus(); return toast('칸을 길게 눌러 붙여 넣어 주세요'); } $('ans').value = t; if (takeAnswer(t)) shut(); },
@@ -1122,7 +1172,7 @@ const ACT = {
     <label class="f" for="cf">처음 누를 때 전체 화면으로<select id="cf" name="fs">${opt(1, c.fs ? 1 : 0, '켜기') + opt(0, c.fs ? 1 : 0, '끄기')}</select></label>
     <fieldset class="f"><legend>과목</legend><div id="sjl">${c.subj.map(row).join('')}</div><div><button type="button" class="btn sm" data-a="addsub">과목 추가</button></div></fieldset>
     ${SOLO ? `<div class="f"><span style="font-weight:600">클로드 연결</span><div class="row wrapx"><button type="button" class="btn sm" data-a="key">${apiKey() ? 'API 키 연결됨' : 'API 키 넣기'}</button></div></div>` : ''}
-    <div class="f"><span style="font-weight:600">기록 옮기기</span><div class="row wrapx"><button type="button" class="btn sm" data-a="outp">내보내기</button><button type="button" class="btn sm" data-a="inp">가져오기</button></div></div>
+    <div class="f"><span style="font-weight:600">계획과 기록 옮기기</span><div class="row wrapx"><button type="button" class="btn sm" data-a="outp">내보내기</button><button type="button" class="btn sm" data-a="inp">가져오기</button></div></div>
     ${old ? `<div><button type="button" class="btn sm" data-a="tidy">90일 지난 완료 항목 ${old}개 정리</button></div>` : ''}<p class="soft">${mode === 'db' ? '내 claude.ai 계정에 저장되고, 나만 볼 수 있어요.' : '이 기기의 브라우저에만 저장돼요.'}</p>${foot()}`,
     f => { const v = Object.fromEntries(f), i = (k, a, b) => clamp(parseInt(v[k]) || BASE[k], a, b); saveCfg({goal: +v.goal, dayStart: +v.dayStart, focus: i('focus', 1, 180), brk: i('brk', 1, 60), long: i('long', 1, 90), sound: v.sound === '1', fs: v.fs === '1', subj: [...$('sjl').children].map(r => ({id: r.dataset.id, n: r.querySelector('input').value.trim(), c: +r.dataset.c})).filter(s => s.n)}); sel = today(); wk = monday(sel); render(); });
   },
@@ -1130,14 +1180,14 @@ const ACT = {
   rmsub: (_, el) => el.closest('.sj').remove(),
   outp: async () => {
     const o = {}; for (const c of COLS) { o[c] = {...S[c]}; } delete o.state.timer; const txt = 'STUDY1' + JSON.stringify(o);
-    open(`<h2>기록 내보내기</h2><p>아래 글자를 복사해서 다른 기기나 다른 주소의 플래너에서 가져오기에 붙여 넣으세요. 할 일, 기록, 피아노 곡이 모두 들어 있어요.</p><textarea id="ot" rows="5" readonly aria-label="내보낸 기록">${esc(txt)}</textarea><div class="foot"><button type="button" class="btn main grow" data-a="outc">복사</button><button type="button" class="btn bare" data-a="close">닫기</button></div>`, () => {});
+    open(`<h2>기록 내보내기</h2><p>아래 글자를 복사해서 다른 플래너의 가져오기에 붙여 넣으세요. 가져올 때 새 계획만 고르거나 전부 옮길 수 있어요.</p><textarea id="ot" rows="5" readonly aria-label="내보낸 기록">${esc(txt)}</textarea><div class="foot"><button type="button" class="btn main grow" data-a="outc">복사</button><button type="button" class="btn bare" data-a="close">닫기</button></div>`, () => {});
   },
   outc: async () => { try { await navigator.clipboard.writeText($('ot').value); toast('기록을 복사했어요'); } catch { $('ot').focus(); $('ot').select(); toast('선택된 글자를 직접 복사해 주세요'); } },
-  inp: () => open(`<h2>기록 가져오기</h2><p>내보내기에서 복사한 글자를 붙여 넣거나 받은 파일을 골라 주세요. 지금 있는 기록에 더해지고, 같은 항목은 가져온 내용으로 바뀌어요.</p><label class="btn up">파일에서 고르기<input type="file" id="ifile" accept=".txt,.json,text/plain,application/json" aria-label="가져올 파일"></label><textarea id="it" name="x" rows="5" aria-label="가져올 기록"></textarea><p class="err" id="ierr" hidden>내보내기에서 복사한 글자가 아니에요. 처음부터 끝까지 복사했는지 확인해 주세요.</p>${foot().replace('저장', '가져오기')}`, f => {
-    let o; try { const x = String(f.get('x')).trim(); if (!x.startsWith('STUDY1')) throw 0; o = JSON.parse(x.slice(6)); } catch { $('ierr').hidden = false; return false; }
-    let n = 0; for (const c of COLS) for (const [id, v] of Object.entries(o[c] && typeof o[c] === 'object' ? o[c] : {})) { if (!v || typeof v !== 'object' || !/^[\w.~:@+-]{1,150}$/.test(id) || (c === 'state' && id === 'timer') || (c === 'days' && !isDay(id))) continue; n++; if (c === 'days' || c === 'state') patch(c, id, v); else put(c, id, v); }
-    sel = today(); toast(`${n}개 항목을 가져왔어요`);
+  inp: () => open(`<h2>가져오기</h2><p>내보내기에서 복사한 글자를 붙여 넣거나 받은 파일을 골라 주세요. 다음 화면에서 새 계획만 골라 넣을 수 있어요.</p><label class="btn up">파일에서 고르기<input type="file" id="ifile" accept=".txt,.json,text/plain,application/json" aria-label="가져올 파일"></label><textarea id="it" name="x" rows="5" aria-label="가져올 기록"></textarea><p class="err" id="ierr" hidden>내보내기에서 복사한 글자가 아니에요. 처음부터 끝까지 복사했는지 확인해 주세요.</p>${foot().replace('저장', '다음')}`, f => {
+    let o; try { const x = String(f.get('x')).trim(); if (!x.startsWith('STUDY1')) throw 0; o = JSON.parse(x.slice(6)); if (!o || typeof o !== 'object') throw 0; } catch { $('ierr').hidden = false; return false; }
+    pickNew(o); return false;
   }),
+  inall: () => { if (inPack) takeAll(inPack); },
   tidy: () => { const o = all().filter(t => t.done && t.d && t.d < addD(today(), -90)).map(t => [t.id, S.tasks[t.id]]); o.forEach(([id]) => del('tasks', id)); shut(); toast(`${o.length}개를 정리했어요. 공부 시간은 그대로예요`, '되돌리기', () => o.forEach(([id, t]) => put('tasks', id, t))); }
 };
 function fixPlan(fix) { if (!plan || !fix) return; const p = plan; makePlan(p.q, {fix, prev: JSON.stringify(p.ts.filter(x => x.on).map(x => ({date: x.d, subject: (subj(x.sj) || {}).n || '', title: x.t, minutes: x.m})))}); }
