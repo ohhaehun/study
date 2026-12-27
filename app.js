@@ -14,7 +14,7 @@ const ls = {
 
 /* ---------- 설정과 날짜 ---------- */
 const BASE = {
-  goal: 180, dayStart: 0, focus: 25, brk: 5, long: 15, exam: 80, sound: true, fs: true, sky: 'dusk', amb: '', vol: 45, pno: '', pvol: 60, model: 'claude-opus-5-6', song: '', am: [], hide: true,
+  goal: 180, dayStart: 0, focus: 25, brk: 5, long: 15, exam: 80, sound: true, fs: true, sky: 'dusk', amb: '', vol: 45, pno: null, pvol: 60, model: 'claude-opus-5-6', song: '', am: [], hide: true,
   availWd: 180, availWe: 300, off: [], pace: 'mid', how: 'hint',
   subj: [['kor','국어',5],['mat','수학',1],['eng','영어',2],['his','한국사',4],['soc','사회',7],['sci','과학',6],['etc','기타',3]].map(([id, n, c]) => ({id, n, c}))
 };
@@ -397,21 +397,33 @@ document.addEventListener('keydown', e => {
 
 /* ---------- 피아노 ---------- */
 let pl = null, heard = false, conv = null, mErr = '', cached = {}, playing = '', plErr = false;
-const songs = () => Object.entries(S.songs).map(([id, x]) => ({id, ...x})).sort((a, b) => a.c - b.c);
+/* 늘 들어 있는 노래: 공개 주소에는 잠긴 파일로만 두고, 코드를 넣은 기기에서 풀어 쓴다 */
+let fixed = {}, locked = false;
+const bytes = b => Uint8Array.from(atob(b), c => c.charCodeAt(0));
+async function openPack(code) {
+  const r = await fetch('songs.locked.json'); if (!r.ok) throw {code: 'none'}; const p = await r.json();
+  const k = await crypto.subtle.importKey('raw', await crypto.subtle.digest('SHA-256', new TextEncoder().encode(code)), 'AES-GCM', false, ['decrypt']);
+  let t; try { t = await crypto.subtle.decrypt({name: 'AES-GCM', iv: bytes(p.iv)}, k, bytes(p.data)); } catch { throw {code: 'bad'}; }
+  fixed = Object.fromEntries(Object.entries(JSON.parse(new TextDecoder().decode(t))).map(([id, x]) => [id, {...x, fix: 1}])); locked = false; cached = {};
+}
+async function readyPack() { if (!SOLO) return; const c = ls.get('songcode'); try { if (c) await openPack(c); else locked = (await fetch('songs.locked.json')).ok; } catch (e) { locked = !!(e && e.code === 'bad'); } render(); }
+const songs = () => Object.entries({...S.songs, ...fixed}).map(([id, x]) => ({id, ...x})).sort((a, b) => (b.fix || 0) - (a.fix || 0) || a.c - b.c);
+/* 따로 고르지 않았으면, 노래가 있을 때 저절로 차례대로 반복한다 */
+const pnoOf = () => { const p = cfg().pno; return p === null || p === undefined ? (songs().length ? 'mine' : '') : p; };
 const songNotes = x => cached[x.id] || (cached[x.id] = {id: x.id, notes: Piano.unpack(x.n), dur: x.dur});
 const loud = v => Math.pow(v / 100, 1.5) * 3;
 function nextSong() {
   const c = cfg(), l = songs();
-  if (c.pno !== 'mine' || !l.length) return {...Piano.compose(Math.floor(Math.random() * 4e9)), id: 'auto'};
+  if (pnoOf() !== 'mine' || !l.length) return {...Piano.compose(Math.floor(Math.random() * 4e9)), id: 'auto'};
   const at = l.findIndex(x => x.id === playing), x = c.song && playing !== c.song && l.find(x => x.id === c.song) || l[(at + 1) % l.length]; return songNotes(x);
 }
 /* 시계가 가거나 미리 듣는 동안에만 연주한다 */
 function piano() {
-  const c = cfg(), on = ac && c.pno && (T.from || heard) && !(c.pno === 'mine' && !songs().length);
+  const c = cfg(), kind = pnoOf(), on = ac && kind && (T.from || heard) && !(kind === 'mine' && !songs().length);
   try { if (navigator.audioSession) navigator.audioSession.type = on || am ? 'playback' : 'ambient'; } catch {}
   if (!on) { if (pl) pl.pause(); return; }
-  if (!pl) { pl = new Piano.Player(ac); pl.onsong = x => { const was = playing; playing = x ? x.id : ''; if (c.pno === 'mine' && cfg().song && playing !== cfg().song && was) saveCfg({song: playing}); render(); }; }
-  if (pl.kind !== c.pno) { pl.kind = c.pno; pl.skip(); }
+  if (!pl) { pl = new Piano.Player(ac); pl.onsong = x => { const was = playing; playing = x ? x.id : ''; if (pnoOf() === 'mine' && cfg().song && playing !== cfg().song && was) saveCfg({song: playing}); render(); }; }
+  if (pl.kind !== kind) { pl.kind = kind; pl.skip(); }
   pl.play(nextSong, loud(c.pvol)).then(() => { if (plErr) { plErr = false; render(); } }, () => { plErr = true; render(); });
 }
 const CONV = {decode: '이 파일은 열 수 없어요. 애플 뮤직에서 저장한 곡은 잠겨 있어서 안 되고, mp3·m4a·wav 파일은 됩니다.', short: '8초보다 긴 곡을 골라 주세요.', long: '10분보다 짧은 곡을 골라 주세요.', silent: '소리에서 음을 찾지 못했어요. 다른 파일로 해 보세요.', load: '피아노로 바꾸는 프로그램을 내려받지 못했어요. 인터넷 연결을 확인해 주세요.'};
@@ -426,10 +438,10 @@ async function convertFile(f) {
 }
 const amUrl = t => 'https://music.apple.com/kr/search?term=' + encodeURIComponent(t);
 function musicHtml() {
-  const c = cfg(), l = songs(), row = (n, v, name) => `<button class="chip" data-a="mset" data-n="${n}" data-v="${v}" data-k="${n}${v}" aria-pressed="${c[n] === v}">${name}</button>`;
+  const c = {...cfg(), pno: pnoOf()}, l = songs(), row = (n, v, name) => `<button class="chip" data-a="mset" data-n="${n}" data-v="${v}" data-k="${n}${v}" aria-pressed="${c[n] === v}">${name}</button>`;
   return paneHd('음악과 소리') + `<section><h3>피아노</h3><div class="row wrapx">${row('pno', '', '끄기') + row('pno', 'auto', '잔잔한 자동 연주') + row('pno', 'mine', '내 노래')}${c.pno ? `<button class="ico" data-a="mnext" aria-label="다음 곡">${ic('next')}</button>` : ''}</div>
-  ${c.pno ? `<label style="display:grid;font-size:15px">크기<input type="range" id="fpvol" min="5" max="100" value="${c.pvol}"></label>` : ''}${plErr ? '<p class="err">피아노 소리를 내려받지 못했어요. 인터넷 연결을 확인해 주세요.</p>' : c.pno === 'auto' ? '<p>그때그때 새로 지어지는 곡이라 같은 곡이 반복되지 않아요.</p>' : c.pno === 'mine' && !l.length ? '<p>아직 바꾼 노래가 없어요. 아래에서 음악 파일을 골라 주세요.</p>' : ''}</section>
-  <section><h3>내 노래를 피아노로 바꾸기</h3>${l.map(x => `<div class="sg"><button class="pk" data-a="msong" data-id="${esc(x.id)}" data-k="s${esc(x.id)}" aria-pressed="${c.pno === 'mine' && (playing === x.id || !playing && c.song === x.id)}"><span class="grow"><b>${esc(x.t)}</b><small>${Math.floor(x.dur / 60)}분 ${Math.round(x.dur % 60)}초</small></span></button><button class="ico" data-a="mdel" data-id="${esc(x.id)}" aria-label="${esc(x.t)} 지우기">${ic('x')}</button></div>`).join('')}
+  ${c.pno ? `<label style="display:grid;font-size:15px">크기<input type="range" id="fpvol" min="5" max="100" value="${c.pvol}"></label>` : ''}${plErr ? '<p class="err">피아노 소리를 내려받지 못했어요. 인터넷 연결을 확인해 주세요.</p>' : c.pno === 'auto' ? '<p>그때그때 새로 지어지는 곡이라 같은 곡이 반복되지 않아요.</p>' : c.pno === 'mine' && !l.length ? '<p>아직 바꾼 노래가 없어요. 아래에서 음악 파일을 골라 주세요.</p>' : c.pno === 'mine' ? `<p>${l.length > 1 ? `노래 ${l.length}곡을 차례대로 계속 반복해요.` : '이 노래를 계속 반복해요.'} 타이머를 켜면 저절로 시작돼요.</p>` : ''}</section>${locked ? `<section><h3>내 노래 열기</h3><p>이 앱에 들어 있는 내 노래는 잠겨 있어요. 받은 코드를 한 번만 넣으면 계속 열려 있어요.</p><form id="packf" class="row"><label class="sr" for="pcode">노래 코드</label><input id="pcode" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="노래 코드"><button class="btn main">열기</button></form>${packErr ? `<p class="err">${esc(packErr)}</p>` : ''}</section>` : ''}
+  <section><h3>내 노래를 피아노로 바꾸기</h3>${l.map(x => `<div class="sg"><button class="pk" data-a="msong" data-id="${esc(x.id)}" data-k="s${esc(x.id)}" aria-pressed="${c.pno === 'mine' && (playing === x.id || !playing && c.song === x.id)}"><span class="grow"><b>${esc(x.t)}</b><small>${Math.floor(x.dur / 60)}분 ${Math.round(x.dur % 60)}초</small></span></button>${x.fix ? '' : `<button class="ico" data-a="mdel" data-id="${esc(x.id)}" aria-label="${esc(x.t)} 지우기">${ic('x')}</button>`}</div>`).join('')}
   ${conv ? `<div style="display:grid;gap:8px"><b style="font-weight:500">${esc(conv.t)}</b><div class="bar"><i id="cbar" style="width:${conv.p * 100}%"></i></div><div class="row"><p class="grow" id="cmsg">${esc(conv.m)} · ${Math.round(conv.p * 100)}%</p><button class="btn sm" data-a="mstop">멈추기</button></div></div>` : `<label class="btn up">${ic('note')}음악 파일 고르기<input type="file" id="mfile" accept="audio/*,video/mp4,video/quicktime,.mp3,.m4a,.wav,.aac,.flac" aria-label="피아노로 바꿀 음악 파일"></label>`}
   ${mErr ? `<p class="err">${esc(mErr)}</p>` : ''}<p>멜로디와 코드를 알아듣고 느린 피아노로 다시 편곡해요. 소리가 담긴 화면 녹화도 골라 볼 수 있어요. 파일은 이 기기에서만 처리되고, 만들어진 악보만 저장돼요.</p></section>
   <section><h3>애플 뮤직에서 피아노 버전 듣기</h3><form id="amf" class="row"><label class="sr" for="amq">노래 제목</label><input id="amq" autocomplete="off" placeholder="노래 제목이나 가수" value="${esc(amText)}"><a class="btn main" id="amgo" target="_blank" rel="noopener" data-a="amopen" href="${esc(amUrl((amText || '잔잔한') + ' 피아노'))}">찾기</a></form>
@@ -440,7 +452,7 @@ function musicHtml() {
   <section><h3>배경 소리</h3><div class="row wrapx">${row('amb', '', '끄기') + Object.entries(AMB).map(([k, n]) => row('amb', k, n)).join('')}</div>${c.amb ? `<label style="display:grid;font-size:15px">크기<input type="range" id="fvol" min="5" max="100" value="${c.vol}"></label>` : ''}</section>
   <p style="font-size:13px">피아노 녹음: Salamander Grand Piano, Alexander Holm (CC BY 3.0). 음 알아듣기: Basic Pitch, Spotify (Apache 2.0).</p>`;
 }
-let amText = '';
+let amText = '', packErr = '';
 
 /* ---------- 배경 소리: 잡음을 걸러서 만든다 ---------- */
 let am = null; const bufs = {};
@@ -1025,10 +1037,10 @@ const ACT = {
   music: () => { sound(); setFull(true); if (pane !== 'music') setPane('music'); },
   mset: ({n, v}) => { sound(); if (n === 'pno') { heard = !!v; playing = ''; } saveCfg({[n]: v}); ambient(); piano(); render(); },
   msong: ({id}) => { sound(); heard = true; playing = ''; saveCfg({pno: 'mine', song: id}); if (pl) { pl.kind = 'mine'; pl.skip(); } piano(); },
-  mnext: () => { sound(); heard = true; if (pl) { const l = songs(); if (cfg().pno === 'mine' && l.length > 1) { const k = l.findIndex(x => x.id === playing); saveCfg({song: l[(k + 1) % l.length].id}); } pl.skip(); } piano(); },
+  mnext: () => { sound(); heard = true; if (pl) { const l = songs(); if (pnoOf() === 'mine' && l.length > 1) { const k = l.findIndex(x => x.id === playing); saveCfg({song: l[(k + 1) % l.length].id}); } pl.skip(); } piano(); },
   mdel: ({id}) => { const x = S.songs[id]; del('songs', id); if (playing === id && pl) { playing = ''; pl.skip(); } later(piano); toast('곡을 지웠어요', '되돌리기', () => put('songs', id, x)); },
   mstop: () => conv && conv.ctl.abort(),
-  amopen: () => { if (cfg().pno || heard) { heard = false; saveCfg({pno: ''}); piano(); toast('애플 뮤직과 겹치지 않게 이 앱의 피아노를 껐어요'); } },
+  amopen: () => { if (pnoOf() || heard) { heard = false; saveCfg({pno: ''}); piano(); toast('애플 뮤직과 겹치지 않게 이 앱의 피아노를 껐어요'); } },
   amdel: ({i}) => { const a = cfg().am, x = a[+i]; saveCfg({am: a.filter((_, k) => k !== +i)}); toast('링크를 지웠어요', '되돌리기', () => saveCfg({am: [...cfg().am, x]})); },
   fset: ({n, v}) => { saveCfg({[n]: n === 'hide' ? !!v : v}); if (n === 'sky') document.querySelectorAll('.back>.sky:not(.rest),.back>.glow').forEach(x => move(x, [{opacity: .1}, {}], 1100)); },
   skip: () => { clearT(); startT(); setFull(true); },
@@ -1138,6 +1150,7 @@ document.addEventListener('submit', e => {
   if (id === 'planf') makePlan(planQ());
   if (id === 'fixf') fixPlan($('fix').value.trim());
   if (id === 'amf') $('amgo').click();
+  if (id === 'packf') { const v = $('pcode').value.trim().toLowerCase(); if (!v) return; sound(); openPack(v).then(() => { ls.set('songcode', v); packErr = ''; heard = !!full; playing = ''; saveCfg({pno: 'mine', song: ''}); if (pl) pl.skip(); piano(); render(); toast('내 노래를 열었어요'); }, x => { packErr = x && x.code === 'bad' ? '코드가 맞지 않아요. 처음부터 끝까지 복사했는지 확인해 주세요.' : '노래를 내려받지 못했어요. 인터넷 연결을 확인해 주세요.'; render(); }); }
   if (id === 'amadd') {
     const m = $('amu').value.match(/https:\/\/(?:geo\.)?(?:music|embed\.music)\.apple\.com\/[^\s"'<>]+/); if (!m) return toast('music.apple.com으로 시작하는 공유 링크를 붙여 넣어 주세요');
     let t = '애플 뮤직 곡'; try { const p = new URL(m[0]).pathname.split('/').map(decodeURIComponent), k = p.findIndex(x => ['album', 'song', 'playlist', 'station', 'artist'].includes(x)); if (k >= 0 && p[k + 1] && !/^(pl\.|\d)/.test(p[k + 1])) t = p[k + 1].replace(/-/g, ' '); } catch {}
@@ -1214,6 +1227,7 @@ if (APP) {
   document.querySelector('meta[name=viewport]').content = 'width=device-width,initial-scale=1,viewport-fit=cover';
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 }
+readyPack();
 if (SOLO) { $('note').addEventListener('click', () => { ls.set('tip', 1); render(); }); }
 if (SOLO && navigator.serviceWorker) navigator.serviceWorker.register('sw.js').catch(() => {});
 }
