@@ -185,6 +185,8 @@ header .brand{color:var(--ink)}header .crumb{display:none}
 .pane input[type=range]::-moz-range-track{height:8px;border-radius:4px;background:rgba(255,255,255,.26)}.pane input[type=range]::-moz-range-thumb{width:28px;height:28px;border:0;border-radius:50%;background:#fff}
 @media(max-width:899px) and (orientation:portrait){#full>.pane{left:12px;right:12px;top:auto;bottom:12px;width:auto;max-height:58%}#full.paned{grid-template-rows:auto minmax(0,1fr) 0}#full.paned .fmid{align-self:start;transform-origin:50% 0;transform:translateY(3vh) scale(.62)}#full.paned .fbot,#full.paned #fbead,#full.paned .fp{opacity:0;pointer-events:none}}
 @media(max-width:620px){.fp{flex-direction:column;align-items:flex-start;text-align:left}#fpct{width:78%}.fmid{width:100%}.ftime{display:none}.ftop{gap:8px}.fbot .ctl{gap:7px}.fbot .ctl .btn{padding-inline:17px;font-size:16px}.fbot .ctl .btn.main{min-width:36vw}}
+@media(max-width:620px){#fjotf{flex-wrap:wrap;justify-content:center}#fjotf .jk{flex:0 1 auto}#fjotf input{flex:1 1 60%}.fbot .rs span{display:none}.fbot .ctl .btn.rs{width:56px;padding:0}}
+@media(max-width:430px){.fbot .ctl .ico,.fbot .ctl .btn.rs{width:50px;height:54px;min-height:54px}.fbot .ctl .btn{min-height:54px;padding-inline:13px}.fbot .ctl .btn.main{min-width:0}}
 @media(max-height:480px){.fmid{gap:12px}.fbot .ctl .btn,.fbot .ctl .ico,#fjotf{min-height:50px}.fbot .ctl .ico{width:50px;height:50px}}
 /* 낮고 넓은 화면: 달성률은 왼쪽 아래, 버튼은 오른쪽 아래에 나란히 둔다 */
 @media(max-height:480px) and (orientation:landscape){#full{padding-block:14px}.fmid{width:min(720px,72%);gap:8px;align-self:center;padding-bottom:26px}.fbot{justify-items:end}.fp{position:fixed;left:max(20px,3.2vw);bottom:18px;width:auto}#fpct{width:170px}.finfo{display:none}.fbot .ctl .btn.main{min-width:150px}#full.paned .fbot,#full.paned .fp{opacity:0;pointer-events:none}}
@@ -226,7 +228,13 @@ header .brand{color:var(--ink)}header .crumb{display:none}
 .task{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}.task.gap{opacity:.28;box-shadow:inset 0 0 0 1.5px #a4a5ac}
 .task.ghost{position:fixed;left:0;top:0;margin:0;z-index:50;pointer-events:none;transform-origin:0 0;background:#fff;box-shadow:0 14px 40px rgba(18,18,24,.3);will-change:transform;transition:none}.task.ghost.mini{transition:transform .13s ease-out;opacity:.95}
 body.dragging{cursor:grabbing}body.dragging .task,body.dragging .task *{cursor:grabbing}.drop{outline:3px solid var(--hot);outline-offset:-2px;background:#fff!important;color:var(--ink)!important}.drop b{color:var(--ink)!important}
-.tip{padding:10px 8px 0;font-size:14px}[data-z]{min-height:8px}
+.tip{padding:10px 8px 0;font-size:14px}
+.ten{display:grid;gap:3px;margin:4px 0 6px}.ten div{display:grid;grid-template-columns:26px repeat(6,1fr);gap:3px;align-items:center}.ten b{font-size:13px;font-weight:500;color:var(--soft);text-align:right;padding-right:5px;font-variant-numeric:tabular-nums}.ten i{height:20px;border-radius:6px;background:var(--row)}.ten i.on{background:var(--c,var(--mute))}.ten i.dim{opacity:.45}
+.memo{background:var(--row);border-radius:22px;padding:13px 18px;margin:2px 0 10px;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.5}
+.wst{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.wst span{display:grid;gap:2px;background:var(--row);border-radius:22px;padding:13px 16px;font-size:14px;color:var(--soft)}.wst b{font-size:21px;font-weight:600;letter-spacing:-.03em;color:var(--ink);white-space:nowrap}
+.wmv{display:grid;grid-template-columns:32px 1fr;align-items:center;min-height:46px;padding:7px 14px;background:var(--row);border-radius:20px;margin-top:5px;cursor:pointer}.wmv input{width:22px;height:22px;margin:0;accent-color:#1f1f20}
+#wl .ses>span:first-child{min-width:74px}.wrapb{width:100%;min-height:52px;border-radius:26px;margin-top:10px;background:var(--dark);color:#fff}#wf{margin-bottom:6px}
+#fjotf .jk{flex:none;background:rgba(255,255,255,.17);padding:4px;border-radius:26px}#fjotf .jk button{min-height:44px;color:rgba(255,255,255,.86);background:none;padding-inline:14px}#fjotf .jk button[aria-pressed=true]{color:var(--ink)}#fjotf .jk .th{background:#fff}[data-z]{min-height:8px}
 .nt{display:block;font-size:13.5px;line-height:1.4;color:var(--soft);margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.tx>span{min-width:0}.hotx{color:var(--err);font-weight:600}
 .late{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px;background:var(--row);border-radius:28px;padding:6px 6px 6px 20px;margin-top:6px}.late>button{min-height:44px;display:flex;gap:10px;align-items:center;flex:1 1 150px;white-space:nowrap;text-align:left;font-size:15px}.late>button span{color:var(--soft);font-size:14px}.late .btn{background:var(--panel)}.late .row{gap:5px;flex:0 1 auto}
 .ghr{display:flex;align-items:center;gap:9px;padding:11px 18px;margin-top:6px;border-radius:24px;box-shadow:inset 0 0 0 1.5px var(--row);color:var(--soft)}
@@ -362,7 +370,7 @@ body.full #toast{bottom:auto;top:max(84px,11vh)}
 <symbol id="i-star" viewBox="0 0 24 24"><path d="M12 3c.8 5.4 3.6 8.2 9 9-5.4.8-8.2 3.6-9 9-.8-5.4-3.6-8.2-9-9 5.4-.8 8.2-3.6 9-9z"/></symbol>
 <symbol id="i-cal" viewBox="0 0 24 24"><rect x="4" y="5.5" width="16" height="14.5" rx="3"/><path d="M4 10.5h16M8.5 3.5v4M15.5 3.5v4"/></symbol>
 <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8.5 6v12M15.5 6v12" stroke-width="3"/></symbol>
-<symbol id="i-pen" viewBox="0 0 24 24"><path d="M4.5 19.5l1-4L16 5a2.1 2.1 0 013 3L8.5 18.5z"/></symbol>
+<symbol id="i-cup" viewBox="0 0 24 24"><path d="M5 9h11v5.5a4.5 4.5 0 01-4.5 4.5h-2A4.5 4.5 0 015 14.5zM16 10.5h1.5a2.3 2.3 0 010 4.6H16M8.5 3.5v2M12.5 3.5v2"/></symbol><symbol id="i-pen" viewBox="0 0 24 24"><path d="M4.5 19.5l1-4L16 5a2.1 2.1 0 013 3L8.5 18.5z"/></symbol>
 <symbol id="i-max" viewBox="0 0 24 24"><path d="M14 4h6v6M10 20H4v-6M20 4l-6.5 6.5M4 20l6.5-6.5"/></symbol>
 <symbol id="i-note" viewBox="0 0 24 24"><path d="M9 17.5V5.5l10-2v12"/><circle cx="6.5" cy="17.5" r="2.5"/><circle cx="16.5" cy="15.5" r="2.5"/></symbol>
 <symbol id="i-next" viewBox="0 0 24 24"><path d="M6 5.5v13l9-6.5zM18 5.5v13"/></symbol>
@@ -491,11 +499,12 @@ body.full #toast{bottom:auto;top:max(84px,11vh)}
  <div class="half">
   <div class="lft">
   <section class="panel"><div class="hd"><div><h2 id="wkh"></h2><span class="soft" id="wks"></span></div><button class="ico ring" data-a="lw" data-n="-1" aria-label="이전 주"><svg class="i"><use href="#i-lt"/></svg></button><button class="ico ring" data-a="lw" data-n="1" aria-label="다음 주"><svg class="i"><use href="#i-rt"/></svg></button></div><div id="week"></div></section>
-  <section class="panel"><div class="hd"><div><h2 id="sesh"></h2></div><button class="btn sm" data-a="copyday">복사</button><button class="btn sm" data-a="addses">직접 추가</button></div><div id="sess"></div></section>
+  <section class="panel"><div class="hd"><div><h2 id="sesh"></h2></div><button class="btn sm" data-a="copyday">복사</button><button class="btn sm" data-a="addses">직접 추가</button></div><div id="ten"></div><div id="sess"></div></section>
   </div>
   <div class="lft">
   <section class="panel"><div class="hd"><div><h2>과목별 시간</h2><span class="soft" id="subsum"></span></div><div class="seg" id="subseg"></div></div><div id="subs"></div></section>
   <section class="panel"><div class="hd"><div><h2>최근 16주</h2></div></div><div id="heat"></div></section>
+  <section class="panel" id="wrong"><div class="hd"><div><h2>틀린 문제</h2><span class="soft" id="wsum"></span></div></div><form id="wf" class="row"><label class="sr" for="wadd">틀린 문제 적기</label><input id="wadd" autocomplete="off" maxlength="200" placeholder="수학 42쪽 7번"><button class="btn main">적기</button></form><div id="wl"></div></section>
   </div>
  </div>
  <section class="dk" id="rev"></section>
@@ -526,7 +535,7 @@ body.full #toast{bottom:auto;top:max(84px,11vh)}
   <div class="dots" id="fbead" aria-hidden="true"><canvas></canvas></div>
   <button class="fp" data-a="goalset"><span class="dots" id="fpct"><canvas aria-hidden="true"></canvas><span class="sr"></span></span><span class="finfo"><b id="fi1"></b><span id="fi2"></span></span></button>
  </div>
- <div class="fbot fx"><div id="fctl" class="ctl"></div><form id="fjotf" class="row" hidden><label class="sr" for="fjot">딴생각 메모</label><input id="fjot" autocomplete="off" placeholder="떠오른 생각을 적고 계속하기"><button class="btn">적기</button><button type="button" class="ico" data-a="fopen" data-p="" aria-label="메모 닫기"><svg class="i"><use href="#i-x"/></svg></button></form></div>
+ <div class="fbot fx"><div id="fctl" class="ctl"></div><form id="fjotf" class="row" hidden><div class="seg jk" id="jk"></div><label class="sr" for="fjot" id="fjotl">딴생각 메모</label><input id="fjot" autocomplete="off" placeholder="떠오른 생각을 적고 계속하기"><button class="btn">적기</button><button type="button" class="ico" data-a="fopen" data-p="" aria-label="메모 닫기"><svg class="i"><use href="#i-x"/></svg></button></form></div>
  <div class="pane" id="fpane" hidden></div>
 </section>
 <dialog id="sheet"></dialog>
