@@ -100,17 +100,12 @@ header .brand{color:var(--ink)}header .crumb{display:none}
 .mesh{position:relative;overflow:hidden;border-radius:28px;color:#fff;padding:20px;transform:translateZ(0);display:flex;flex-direction:column}
 .mesh>*{position:relative}
 .mesh>.m{position:absolute;inset:0}
-.m i{position:absolute;border-radius:50%;background:radial-gradient(closest-side,var(--g),transparent)}
+.m canvas,.sky{position:absolute;inset:0;width:100%;height:100%}
 .m::after{content:"";position:absolute;inset:0;background:linear-gradient(transparent 45%,rgba(40,5,0,.34))}
+/* 밝은 색이 흘러와도 흰 글자가 읽히게 한다 */
+.green .m::after{background:linear-gradient(100deg,rgba(2,44,28,.4),rgba(2,44,28,.26) 62%,rgba(2,44,28,0) 96%),linear-gradient(transparent 45%,rgba(2,34,24,.3))}.mesh p,.mesh .lbl,.mesh .badge{text-shadow:0 1px 10px rgba(20,16,8,.32)}
 .red{background:linear-gradient(115deg,#f03a32,#e23619 75%)}
-.red .m i:nth-child(1){--g:#1c0807 0,#1c0807 18%,rgba(82,16,15,.88) 58%;right:-22%;top:-62%;width:104%;height:150%}
-.red .m i:nth-child(2){--g:#f9a04f;left:-34%;bottom:-62%;width:100%;height:112%}
-.red .m i:nth-child(3){--g:rgba(245,132,66,.95);left:22%;bottom:-46%;width:92%;height:84%}
 .green{background:linear-gradient(120deg,#5db33a,#237a58 60%)}
-.green .m i:nth-child(1){--g:#5fe09a;left:4%;top:-46%;width:96%;height:98%}
-.green .m i:nth-child(2){--g:#1b5a62 0,rgba(27,90,98,.85) 45%;left:24%;top:22%;width:104%;height:92%}
-.green .m i:nth-child(3){--g:#7fe01f;left:-44%;bottom:-40%;width:84%;height:112%}
-.green .m i:nth-child(4){--g:#6fd814;right:-30%;top:-44%;width:62%;height:86%}
 .green .m::after{background:linear-gradient(transparent 40%,rgba(0,28,16,.5))}
 .brk{background:linear-gradient(115deg,#1f7a86,#15405e)}
 .brk .m i:nth-child(1){--g:#08161f 0,rgba(10,32,46,.88) 58%}.brk .m i:nth-child(2){--g:#4fd39a}.brk .m i:nth-child(3){--g:rgba(52,140,196,.9)}
@@ -135,23 +130,14 @@ header .brand{color:var(--ink)}header .crumb{display:none}
 #full>*{position:relative}body.full{overflow:hidden}
 .back{position:absolute!important;inset:0;overflow:hidden;contain:strict;pointer-events:none}.back>*{position:absolute}
 .sky,.grain,.veil{inset:0}
-#full{--b:linear-gradient(140deg,#5b4c6e,#41375a 55%,#4a4664);--g1:104,122,150;--g2:128,88,118;--g3:70,33,78;--g4:126,60,88;--g5:58,74,118;--w:206,104,92}
-#full[data-sky=sea]{--b:linear-gradient(140deg,#275273,#183654 55%,#1c4359);--g1:74,134,166;--g2:40,98,134;--g3:12,32,62;--g4:58,82,146;--g5:32,108,126;--w:58,152,160}
-#full[data-sky=wood]{--b:linear-gradient(140deg,#3e5b4e,#23403b 55%,#2b4a45);--g1:104,132,104;--g2:66,104,82;--g3:15,40,38;--g4:112,108,70;--g5:38,88,86;--w:170,140,74}
-#full[data-sky=night]{--b:linear-gradient(140deg,#101016,#09090c 55%,#0c0c12);--g1:30,34,50;--g2:36,26,40;--g3:5,5,9;--g4:34,22,34;--g5:20,28,46;--w:92,48,44;background:#09090c}
-.sky{background:var(--b);transition:opacity 1.8s}
-.sky i{position:absolute;border-radius:50%;width:96vmax;height:96vmax;background:radial-gradient(closest-side,rgba(var(--g),1),rgba(var(--g),.86) 18%,rgba(var(--g),.62) 36%,rgba(var(--g),.34) 56%,rgba(var(--g),.12) 76%,rgba(var(--g),0))}
-.sky i:nth-child(1){--g:var(--g1);left:-38vmax;top:-46vmax}
-.sky i:nth-child(2){--g:var(--g2);left:-40vmax;bottom:-44vmax}
-.sky i:nth-child(3){--g:var(--g3);left:calc(50% - 46vmax);top:calc(42% - 48vmax)}
-.sky i:nth-child(4){--g:var(--g4);right:-46vmax;top:-34vmax}
-.sky i:nth-child(5){--g:var(--g5);right:-34vmax;bottom:-50vmax}
-.sky.rest{--b:linear-gradient(140deg,#3f7180,#234a5e 60%,#2d5a63);--g1:98,146,158;--g2:52,116,108;--g3:20,58,80;--g4:64,96,140;--g5:36,96,104;opacity:0}
-/* 목표에 가까워질수록 아래에서 빛이 올라온다 */
-.glow{left:-20vmax;right:-20vmax;bottom:-62vmax;height:100vmax;border-radius:50%;background:radial-gradient(closest-side,rgba(var(--w),.95),rgba(var(--w),.78) 24%,rgba(var(--w),.5) 46%,rgba(var(--w),.2) 70%,rgba(var(--w),0));transform:translateY(calc((1 - var(--p))*34vmax));opacity:calc(.25 + var(--p)*.7);transition:transform 1.6s ease-out,opacity 1.6s}
+#full{--b:linear-gradient(140deg,#5b4c6e,#41375a 55%,#4a4664)}
+#full[data-sky=sea]{--b:linear-gradient(140deg,#275273,#183654 55%,#1c4359)}
+#full[data-sky=wood]{--b:linear-gradient(140deg,#3e5b4e,#23403b 55%,#2b4a45)}
+#full[data-sky=night]{--b:linear-gradient(140deg,#101016,#09090c 55%,#0c0c12);background:#09090c}
+.sky{background:var(--b)}
 .grain{opacity:.55}.veil{background:#0a0710;opacity:0;transition:opacity .9s}
 .breath{left:50%;top:44%;width:74vmin;height:74vmin;margin:-37vmin 0 0 -37vmin;border-radius:50%;background:radial-gradient(closest-side,rgba(190,236,230,.34),rgba(190,236,230,.16) 60%,rgba(190,236,230,0));opacity:0;transition:opacity 1.8s}
-#full.brk2 .sky.rest,#full.brk2 .breath{opacity:1}#full.brk2 .glow{opacity:0}
+#full.brk2 .breath{opacity:1}
 #full.hold .veil{opacity:.42}
 .fclock,#fbead,.finfo,#fpct{transition:opacity .8s}#full.hold .fclock{opacity:.5}
 #full[data-sky=night] .fmid{opacity:.8}
@@ -329,16 +315,15 @@ body.full #toast{bottom:auto;top:max(84px,11vh)}
 .half{display:grid;gap:10px}
 @media(max-width:380px){.two{grid-template-columns:1fr}.seg button{padding-inline:8px;font-size:14px}}
 @media(prefers-reduced-motion:no-preference){
- .m i,.sky i{animation:drift 17s ease-in-out infinite alternate paused}.m i:nth-child(2),.sky i:nth-child(2){animation-duration:13s;animation-name:drift2}.m i:nth-child(3){animation-duration:21s}
- .sky i{animation-duration:34s}.sky i:nth-child(2){animation-duration:22s}.sky i:nth-child(3){animation-duration:31s}.sky i:nth-child(4){animation-duration:24s;animation-name:drift2}
- .run .m i,.run .sky i{animation-play-state:running}.brk2.run .breath{animation:breath 10s ease-in-out infinite}
+ .help .orb{animation:turn 14s linear infinite}
+ .brk2.run .breath{animation:breath 10s ease-in-out infinite}
  .task,.btn,.chip,.seg button,nav a,.cd,.ico{transition:background-color .3s,color .3s,transform .35s cubic-bezier(.2,1.2,.4,1)}
  .btn:active,.chip:active,.ico:active,.cd:active,.gl:active,.ses:active{transform:scale(.965)}
  .th{transition:transform .48s cubic-bezier(.3,1.18,.4,1),width .48s cubic-bezier(.3,1.18,.4,1),height .3s}
  .pl i,.dash i{transition:width .6s,background-color .5s}
  dialog[open]{animation:sheet .42s cubic-bezier(.22,1,.36,1)}dialog[open]::backdrop{animation:fade .3s}
  dialog.out{animation:sheetout .19s ease-in forwards}dialog.out::backdrop{opacity:0;transition:opacity .19s}
- @keyframes drift{to{transform:translate(-13%,14%) scale(1.12)}}@keyframes drift2{to{transform:translate(20%,-12%) scale(.9)}}
+ @keyframes turn{to{transform:rotate(1turn)}}
  @keyframes breath{0%,100%{transform:scale(.82)}42%,50%{transform:scale(1.12)}}@keyframes sheet{from{opacity:0;transform:translateY(46px)}}@keyframes sheetout{to{opacity:0;transform:translateY(46px)}}@keyframes fade{from{opacity:0}}
 }
 </style>
@@ -411,7 +396,7 @@ body.full #toast{bottom:auto;top:max(84px,11vh)}
   <div class="lft">
    <div class="cards">
     <section id="timer" class="mesh red" aria-label="타이머">
-     <span class="m" aria-hidden="true"><i></i><i></i><i></i></span>
+     <span class="m" aria-hidden="true"><canvas data-flow="red"></canvas></span>
      <div class="row"><p id="now"></p><span class="badge" id="badge"></span></div>
      <p class="dots" id="dig" role="timer"><canvas aria-hidden="true"></canvas><span class="sr"></span></p>
      <p id="tsum"></p>
@@ -419,7 +404,7 @@ body.full #toast{bottom:auto;top:max(84px,11vh)}
      <div id="ctl" class="ctl"></div>
     </section>
     <section class="mesh green goalc" aria-label="오늘 목표">
-     <span class="m" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+     <span class="m" aria-hidden="true"><canvas data-flow="green"></canvas></span>
      <div class="row"><span class="lbl">오늘 목표</span><span class="badge" id="gbadge"></span></div>
      <p class="dots" id="gpct"><canvas aria-hidden="true"></canvas><span class="sr"></span></p>
      <p id="gtxt"></p><div class="line" aria-hidden="true"><i id="gbar"></i></div>
@@ -509,9 +494,7 @@ body.full #toast{bottom:auto;top:max(84px,11vh)}
 </main>
 </div>
 <section id="full" hidden aria-label="전체 화면 타이머" data-sky="dusk">
- <div class="back" aria-hidden="true"><div class="sky"><i></i><i></i><i></i><i></i><i></i></div>
- <div class="sky rest" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
- <div class="glow" aria-hidden="true"></div><div class="breath" aria-hidden="true"></div><div class="grain" id="grain" aria-hidden="true"></div><div class="veil" aria-hidden="true"></div></div>
+ <div class="back" aria-hidden="true"><canvas class="sky" data-flow="sky"></canvas><div class="breath" aria-hidden="true"></div><div class="grain" id="grain" aria-hidden="true"></div><div class="veil" aria-hidden="true"></div></div>
  <div class="ftop">
   <button class="fck" id="fck" data-a="fdone" aria-label="이 할 일 완료"><svg class="i"><use href="#i-ok"/></svg></button>
   <button class="fwhat" id="fwhat" data-a="fopen" data-p="pick"><b id="fnow"></b><span id="fsub"></span></button>
@@ -530,6 +513,7 @@ body.full #toast{bottom:auto;top:max(84px,11vh)}
 </section>
 <dialog id="sheet"></dialog>
 <div id="toast" role="status" hidden></div>
+<script src="flow.js"></script>
 <script src="arrange.js"></script>
 <script src="piano.js"></script>
 <script src="app.js"></script>

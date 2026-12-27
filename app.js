@@ -14,7 +14,7 @@ const ls = {
 
 /* ---------- 설정과 날짜 ---------- */
 const BASE = {
-  goal: 180, dayStart: 0, focus: 25, brk: 5, long: 15, exam: 80, sound: true, fs: true, sky: 'dusk', amb: '', vol: 45, pno: null, pvol: 60, model: 'claude-opus-5-6', song: '', am: [], hide: true,
+  goal: 180, dayStart: 0, focus: 25, brk: 5, long: 15, exam: 80, sound: true, fs: true, sky: 'dusk', amb: '', vol: 45, pno: null, pvol: 60, model: 'claude-opus-5-6', song: '', am: [], hide: true, flow: 1,
   availWd: 180, availWe: 300, off: [], pace: 'mid', how: 'hint',
   subj: [['kor','국어',5],['mat','수학',1],['eng','영어',2],['his','한국사',4],['soc','사회',7],['sci','과학',6],['etc','기타',3]].map(([id, n, c]) => ({id, n, c}))
 };
@@ -309,7 +309,7 @@ function setFull(on) {
   d.body.classList.toggle('full', on); d.querySelector('.app').inert = on;
   if (on) fsOn('timer'); else if (fsBy === 'timer') fsOff();
   if (on) {
-    f.hidden = false; DN.fdig.reset(1); DN.fsec.reset(1); DN.fpct.reset(1); DN.bead.reset(); renderFull(); paintT(); poke();
+    f.hidden = false; Flow.now(); DN.fdig.reset(1); DN.fsec.reset(1); DN.fpct.reset(1); DN.bead.reset(); renderFull(); paintT(); poke();
     move(f, [{clipPath: box(), opacity: 0}, {opacity: 1, offset: .3}, {clipPath: 'inset(0px 0px 0px 0px round 0px)', opacity: 1}], 760);
     ['.ftop', '.fmid', '.fbot'].forEach((q, i) => i !== 1 && move(f.querySelector(q), [{opacity: 0, transform: `translateY(${i ? 22 : -14}px)`}, {opacity: 1, transform: 'none'}], 620, {delay: 180 + i * 70, fill: 'backwards'}));
     const b = f.querySelector('.fbot .main'); if (b) b.focus({preventScroll: true});
@@ -353,6 +353,7 @@ function pickHtml() {
 function setHtml() {
   const c = cfg();
   return paneHd('배경') + `<div><h3 style="margin-bottom:9px">배경</h3><div class="sw">${Object.entries(SKY).map(([k, [n, g]]) => `<button data-a="fset" data-n="sky" data-v="${k}" data-k="w${k}" aria-pressed="${c.sky === k}"><i style="background:linear-gradient(140deg,${g})"></i>${n}</button>`).join('')}</div></div>
+  <div><h3 style="margin-bottom:9px">배경 흐름</h3><div class="row wrapx">${[[0, '멈춤'], [.5, '천천히'], [1, '보통'], [2, '빠르게']].map(([v, n]) => `<button class="chip" data-a="fset" data-n="flow" data-v="${v}" data-k="fl${v}" aria-pressed="${+c.flow === v}">${n}</button>`).join('')}</div>${calm() ? '<p style="color:rgba(255,255,255,.76);font-size:14px;margin-top:9px">기기 설정에서 "동작 줄이기"가 켜져 있어 배경이 멈춰 있어요.</p>' : ''}</div>
   <div><h3 style="margin-bottom:9px">5초 뒤 버튼 숨기기</h3><div class="row"><button class="chip" data-a="fset" data-n="hide" data-v="1" data-k="h1" aria-pressed="${!!c.hide}">켜기</button><button class="chip" data-a="fset" data-n="hide" data-v="" data-k="h0" aria-pressed="${!c.hide}">끄기</button></div></div>`;
 }
 const say = m => { cue = m; cueAt = Date.now(); };
@@ -534,7 +535,7 @@ const pctOf = (sec, goal) => (Math.floor(Math.floor(sec) * 1e6 / (goal * 60)) / 
 let full = false, fin = null, pane = '', cue = '', cueAt = 0, seen = -1, idle = 0;
 const hms = (s, long) => { const h = Math.floor(s / 3600); return (h || long ? h + ':' : '') + pad(Math.floor(s % 3600 / 60)) + ':' + pad(s % 60); };
 const ampm = ts => { const d = new Date(ts), h = d.getHours(); return `${h < 12 ? '오전' : '오후'} ${h % 12 || 12}:${pad(d.getMinutes())}`; };
-function paintT() {
+function paintT() { Flow.wake();
   const n = sat() / 1000, down = T.mode !== 'up', len = live() ? T.len : phaseLen(), c = cfg();
   const s = Math.max(0, down ? Math.ceil(len - n) : Math.floor(n)), t = hms(s, !down);
   const sec = todaySec(), m = sec / 60, p = m / c.goal * 100, pt = pctOf(sec, c.goal), w = Math.min(100, p).toFixed(2) + '%', rest = c.goal - Math.floor(m), on = down ? Math.floor(n / len * 12) : Math.min(12, Math.floor(p / 100 * 12));
@@ -855,7 +856,7 @@ function renderPlan() {
   fill($('offd'), [1, 2, 3, 4, 5, 6, 0].map(i => `<button type="button" data-a="off" data-i="${i}" data-k="o${i}" aria-pressed="${c.off.includes(i)}" aria-label="${WD[i]}요일 쉬기">${WD[i]}</button>`).join(''));
   $('pace').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === c.pace));
   const o = $('pout'); o.hidden = !liveT && !plan;
-  if (liveT) { if (!$('pn')) { o._h = ''; fill(o, `<div class="mesh red run"><span class="m" aria-hidden="true"><i></i><i></i><i></i></span><div class="row"><span class="lbl" id="pl"></span><button class="btn sm end" data-a="pstop">멈추기</button></div><p class="big" style="margin:16px 0"><span id="pn">0</span><small>개</small></p><ul class="live" id="pls"></ul></div>`); }
+  if (liveT) { if (!$('pn')) { o._h = ''; fill(o, `<div class="mesh red run"><span class="m" aria-hidden="true"><canvas data-flow="red"></canvas></span><div class="row"><span class="lbl" id="pl"></span><button class="btn sm end" data-a="pstop">멈추기</button></div><p class="big" style="margin:16px 0"><span id="pn">0</span><small>개</small></p><ul class="live" id="pls"></ul></div>`); Flow.scan(); }
     $('pl').textContent = liveT.length ? '클로드가 할 일을 쓰는 중' : '클로드가 계획을 생각하는 중'; $('pn').textContent = liveT.length;
     fill($('pls'), liveT.length ? liveT.slice(-6).map(t => `<li>${esc(t)}</li>`).join('') : '<li>길면 1분쯤 걸려요. 처음이면 클로드 사용을 허용할지 물어봅니다.</li>'); }
   else if (plan) {
@@ -1101,7 +1102,7 @@ const ACT = {
   mstop: () => conv && conv.ctl.abort(),
   amopen: () => { if (pnoOf() || heard) { heard = false; saveCfg({pno: ''}); piano(); toast('애플 뮤직과 겹치지 않게 이 앱의 피아노를 껐어요'); } },
   amdel: ({i}) => { const a = cfg().am, x = a[+i]; saveCfg({am: a.filter((_, k) => k !== +i)}); toast('링크를 지웠어요', '되돌리기', () => saveCfg({am: [...cfg().am, x]})); },
-  fset: ({n, v}) => { saveCfg({[n]: n === 'hide' ? !!v : v}); if (n === 'sky') document.querySelectorAll('.back>.sky:not(.rest),.back>.glow').forEach(x => move(x, [{opacity: .1}, {}], 1100)); },
+  fset: ({n, v}) => { saveCfg({[n]: n === 'hide' ? !!v : n === 'flow' ? +v : v}); Flow.wake(); },
   skip: () => { clearT(); startT(); setFull(true); },
   focus: () => setFull(!full),
   goalset: () => { const g = cfg().goal; open(`<h2>오늘 목표 시간</h2><p class="soft">매일 이 시간을 100%로 두고 달성률을 계산해요.</p><div class="two"><label class="f" for="gh">시간<input id="gh" name="h" inputmode="numeric" value="${Math.floor(g / 60)}"></label><label class="f" for="gm">분<input id="gm" name="m" inputmode="numeric" value="${g % 60}"></label></div><div class="row wrapx">${[60, 120, 180, 240, 300, 360, 480, 600].map(m => `<button type="button" class="chip" data-a="gpre" data-m="${m}">${hm(m)}</button>`).join('')}</div><p class="err" id="gerr" hidden>5분에서 24시간 사이로 정해 주세요.</p>${foot()}`,
@@ -1277,6 +1278,9 @@ function boot(d) {
   connect();
 }
 if (SOLO) solo();
+/* 배경은 늘 흐른다. 멈추면 느려지고, 쉬는 시간에는 색이 바뀐다 */
+Flow.start({full: () => full, hidden: () => $('full').hidden, still: calm, speed: () => { const v = +cfg().flow; return v >= 0 ? v : 1; }, sky: () => ({name: cfg().sky, rest: T.phase === 'break', p: Math.min(1, todaySec() / 60 / cfg().goal), pace: full && live() && !T.from ? .45 : 1})});
+calmQ.addEventListener && calmQ.addEventListener('change', Flow.wake);
 const hot = window.claude && claude.hot;
 if (hot && hot.snapshot) hot.snapshot(state);
 if (hot && hot.ready) hot.ready(boot); else boot(hot && hot.data);
